@@ -52,6 +52,15 @@ def _gendered(p: P, male: str, female: str, unknown: str) -> str:
     return male if _male(p) else female if _female(p) else unknown
 
 
+def _junior_uncle(b: P, peer: P) -> str:
+    """B là em của `peer` (bố/mẹ hoặc ông/bà của A)."""
+    if _male(peer):
+        return _gendered(b, "chú", "cô", "chú/cô")
+    if _female(peer):
+        return _gendered(b, "cậu", "dì", "cậu/dì")
+    return "chú/cô/cậu/dì"
+
+
 def blood_term(path_a: list[P], path_b: list[P]) -> str:
     """A gọi/coi B là gì. path_a = [A, ..., LCA], path_b = [B, ..., LCA]."""
     b = path_b[0]
@@ -92,19 +101,18 @@ def blood_term(path_a: list[P], path_b: list[P]) -> str:
 
     if da > db:  # B ở thế hệ trên, khác nhánh
         g = da - db
+        # Người ngang hàng với B trên đường của A (bố/mẹ khi g=1, ông/bà khi g=2):
+        # anh chị của họ là "bác"; em của bố là chú/cô, em của mẹ là cậu/dì.
+        peer = path_a[g]
+        if b_senior is None:
+            rank = "bác hoặc " + _junior_uncle(b, peer)
+        else:
+            rank = "bác" if b_senior else _junior_uncle(b, peer)
         if g == 1:
-            junior = (
-                _gendered(b, "chú", "cô", "chú/cô")
-                if side == "nội"
-                else _gendered(b, "cậu", "dì", "cậu/dì")
-            )
-            if b_senior is None:
-                return f"bác hoặc {junior}{cousin} (chưa rõ thứ bậc)"
-            return ("bác" if b_senior else junior) + cousin
+            return rank + cousin + (" (chưa rõ thứ bậc)" if b_senior is None else "")
         if g == 2:
-            return _gendered(b, "ông", "bà", "ông/bà") + (
-                cousin or f" (anh chị em của ông bà {side})"
-            )
+            title = _gendered(b, "ông", "bà", "ông/bà")
+            return f"{title} {rank}{cousin} (bên {side})"
         if g == 3:
             return "cụ" + (cousin or " (anh chị em của cụ)")
         return f"bậc trên {g} đời" + cousin
@@ -148,6 +156,8 @@ def spouse_of_relative(term_r: str, b: P) -> str:
         return base + _gendered(b, " rể", " dâu", " (dâu/rể)") + cousin
     if base.startswith(("ông", "bà")):
         rest = base.split(" ", 1)[1] if " " in base else ""
+        if rest in _IN_LAW:  # vợ ông chú = bà thím, chồng bà cô = ông chú (dượng)
+            return f"{_gendered(b, 'ông', 'bà', 'ông/bà')} {_IN_LAW[rest]}" + cousin
         return f"{_gendered(b, 'ông', 'bà', 'ông/bà')} {rest}".strip() + cousin
     return f"{_gendered(b, 'chồng', 'vợ', 'vợ/chồng')} của {term_r}"
 

@@ -316,6 +316,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calendar/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calendar Today */
+        get: operations["calendar_today_api_calendar_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/memorials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Memorials
+         * @description Ngày giỗ trong `days` ngày tới, gần nhất trước.
+         */
+        get: operations["memorials_api_events_memorials_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/media/uploads": {
         parameters: {
             query?: never;
@@ -484,6 +521,23 @@ export interface paths {
          * @description Một "cửa sổ" của cây: vài đời quanh người gốc. Không bao giờ trả cả cây.
          */
         get: operations["tree_api_tree_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relationship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Relationship */
+        get: operations["relationship_api_relationship_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1484,6 +1538,34 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** MemorialOut */
+        MemorialOut: {
+            person: components["schemas"]["PersonSummary"];
+            /** Lunar Day */
+            lunar_day: number;
+            /** Lunar Month */
+            lunar_month: number;
+            /** Derived */
+            derived: boolean;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Days Until */
+            days_until: number;
+            /** Year Name */
+            year_name: string;
+            /** Anniversary */
+            anniversary: number | null;
+        };
+        /** MemorialPage */
+        MemorialPage: {
+            /** Items */
+            items: components["schemas"]["MemorialOut"][];
+            /** Total */
+            total: number;
+        };
         /** MessageOut */
         MessageOut: {
             /** Message */
@@ -1585,6 +1667,15 @@ export interface components {
              * @default 0
              */
             namesake_count: number;
+            /** Next Memorial */
+            next_memorial?: string | null;
+            /**
+             * Memorial Derived
+             * @default false
+             */
+            memorial_derived: boolean;
+            /** Memorial Lunar */
+            memorial_lunar?: string | null;
             /** Taboo Name */
             taboo_name: string | null;
             /** Alt Names */
@@ -1854,6 +1945,35 @@ export interface components {
             /** Generation */
             generation: number | null;
         };
+        /** RelationshipOut */
+        RelationshipOut: {
+            /** Found */
+            found: boolean;
+            /** Kind */
+            kind?: string | null;
+            a: components["schemas"]["PersonSummary"];
+            b: components["schemas"]["PersonSummary"];
+            /**
+             * Path
+             * @default []
+             */
+            path: components["schemas"]["PersonSummary"][];
+            /**
+             * Links
+             * @default []
+             */
+            links: string[];
+            /** A To B */
+            a_to_b?: string | null;
+            /** B To A */
+            b_to_a?: string | null;
+            /** A Calls B */
+            a_calls_b?: string | null;
+            /** B Calls A */
+            b_calls_a?: string | null;
+            /** Via */
+            via?: string | null;
+        };
         /** RelativesOut */
         RelativesOut: {
             /** Parents */
@@ -2025,6 +2145,24 @@ export interface components {
              * @default []
              */
             acknowledged: string[];
+        };
+        /** TodayOut */
+        TodayOut: {
+            /**
+             * Solar
+             * Format: date
+             */
+            solar: string;
+            /** Lunar Day */
+            lunar_day: number;
+            /** Lunar Month */
+            lunar_month: number;
+            /** Lunar Year */
+            lunar_year: number;
+            /** Leap */
+            leap: boolean;
+            /** Year Name */
+            year_name: string;
         };
         /** TokenIn */
         TokenIn: {
@@ -2744,6 +2882,59 @@ export interface operations {
             };
         };
     };
+    calendar_today_api_calendar_today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayOut"];
+                };
+            };
+        };
+    };
+    memorials_api_events_memorials_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemorialPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_upload_api_media_uploads_post: {
         parameters: {
             query?: never;
@@ -3045,6 +3236,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TreeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    relationship_api_relationship_get: {
+        parameters: {
+            query: {
+                a: string;
+                b: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipOut"];
                 };
             };
             /** @description Validation Error */

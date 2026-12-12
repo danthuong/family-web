@@ -8,6 +8,7 @@ import { MediaGallery } from "@/components/media/MediaGallery";
 import { DeletePerson, LinkExisting, MergePerson, RemoveRelation } from "@/components/people/ProfileActions";
 import { Badge } from "@/components/ui/Badge";
 import { serverApi } from "@/lib/api/server";
+import { formatDate } from "@/lib/format";
 import { EDUCATION_LABELS, GENDER_LABELS, lifespan, partialDate } from "@/lib/person";
 import { requireMember } from "@/lib/session";
 
@@ -28,7 +29,13 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
 
   const birth = partialDate(p.birth_d, p.birth_m, p.birth_y, p.birth_lunar, p.birth_approx);
   const death = partialDate(p.death_d, p.death_m, p.death_y, p.death_lunar, p.death_approx);
-  const memorial = p.memorial_lunar_m ? `${p.memorial_lunar_d ? `${p.memorial_lunar_d}/` : ""}${p.memorial_lunar_m} âm lịch` : null;
+  const memorial = p.memorial_lunar
+    ? `${p.memorial_lunar} âm lịch${p.memorial_derived ? " (tính từ ngày mất)" : ""}${
+        p.next_memorial ? ` — năm nay: ${formatDate(p.next_memorial)}` : ""
+      }`
+    : p.memorial_lunar_m
+      ? `Tháng ${p.memorial_lunar_m} âm lịch`
+      : null;
   const facts: [string, string | null | undefined][] = [
     ["Giới tính", GENDER_LABELS[p.gender]],
     ["Đời thứ", p.generation ? String(p.generation) : null],
@@ -80,6 +87,14 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
           <Link href={`/tree?root=${p.id}`} className="rounded-lg border border-line px-5 py-3 text-center font-semibold hover:bg-paper-dark">
             Xem trên cây
           </Link>
+          {me.person_id && me.person_id !== p.id && (
+            <Link
+              href={`/relationship?a=${me.person_id}&b=${p.id}`}
+              className="rounded-lg border border-line px-5 py-3 text-center font-semibold hover:bg-paper-dark"
+            >
+              Quan hệ với tôi
+            </Link>
+          )}
         </div>
       </section>
 

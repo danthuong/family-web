@@ -44,7 +44,6 @@ async def test_family_terms(admin: AsyncClient) -> None:  # noqa: F811
     con_chu = await kid("Con Chú", m, chu, 1, 1980)  # lớn tuổi hơn Tôi nhưng nhánh em
     bac_ho = await kid("Bác Họ", m, bac, 1, 1960)  # con ông bác cả
     con_bac_ho = await kid("Con Bác Họ", f, bac_ho, 1, 1995)  # trẻ hơn nhưng nhánh trên
-    del co_ba
 
     cases = [
         (toi, bo, "bố", "con trai"),
@@ -54,7 +53,8 @@ async def test_family_terms(admin: AsyncClient) -> None:  # noqa: F811
         (toi, em_gai, "em gái", "anh trai"),
         (toi, chu, "chú", "cháu"),
         (toi, co, "cô", "cháu"),
-        (toi, bac, "ông", None),
+        (toi, bac, "ông bác (bên nội)", "cháu"),
+        (toi, co_ba, "bà cô (bên nội)", "cháu"),
         (toi, con_chu, "em trai họ", "anh trai họ"),
         (toi, con_bac_ho, "chị gái họ", "em trai họ"),
         (toi, bac_ho, "bác họ", "cháu họ"),

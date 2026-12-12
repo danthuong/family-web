@@ -657,6 +657,97 @@
         }
       }
     },
+    "/api/calendar/today": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Calendar Today",
+        "operationId": "calendar_today_api_calendar_today_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/memorials": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Memorials",
+        "description": "Ngày giỗ trong `days` ngày tới, gần nhất trước.",
+        "operationId": "memorials_api_events_memorials_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 400,
+              "minimum": 0,
+              "default": 365,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemorialPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/media/uploads": {
       "post": {
         "tags": [
@@ -1219,6 +1310,59 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TreeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/relationship": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Relationship",
+        "operationId": "relationship_api_relationship_get",
+        "parameters": [
+          {
+            "name": "a",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "A"
+            }
+          },
+          {
+            "name": "b",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "B"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipOut"
                 }
               }
             }
@@ -4500,6 +4644,82 @@
         ],
         "title": "MediaPage"
       },
+      "MemorialOut": {
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/PersonSummary"
+          },
+          "lunar_day": {
+            "type": "integer",
+            "title": "Lunar Day"
+          },
+          "lunar_month": {
+            "type": "integer",
+            "title": "Lunar Month"
+          },
+          "derived": {
+            "type": "boolean",
+            "title": "Derived"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "days_until": {
+            "type": "integer",
+            "title": "Days Until"
+          },
+          "year_name": {
+            "type": "string",
+            "title": "Year Name"
+          },
+          "anniversary": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anniversary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "person",
+          "lunar_day",
+          "lunar_month",
+          "derived",
+          "date",
+          "days_until",
+          "year_name",
+          "anniversary"
+        ],
+        "title": "MemorialOut"
+      },
+      "MemorialPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MemorialOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "MemorialPage"
+      },
       "MessageOut": {
         "properties": {
           "message": {
@@ -4789,6 +5009,34 @@
             "type": "integer",
             "title": "Namesake Count",
             "default": 0
+          },
+          "next_memorial": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Memorial"
+          },
+          "memorial_derived": {
+            "type": "boolean",
+            "title": "Memorial Derived",
+            "default": false
+          },
+          "memorial_lunar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memorial Lunar"
           },
           "taboo_name": {
             "anyOf": [
@@ -5763,6 +6011,109 @@
         ],
         "title": "RelatedPerson"
       },
+      "RelationshipOut": {
+        "properties": {
+          "found": {
+            "type": "boolean",
+            "title": "Found"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "a": {
+            "$ref": "#/components/schemas/PersonSummary"
+          },
+          "b": {
+            "$ref": "#/components/schemas/PersonSummary"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/PersonSummary"
+            },
+            "type": "array",
+            "title": "Path",
+            "default": []
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Links",
+            "default": []
+          },
+          "a_to_b": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A To B"
+          },
+          "b_to_a": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B To A"
+          },
+          "a_calls_b": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A Calls B"
+          },
+          "b_calls_a": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B Calls A"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via"
+          }
+        },
+        "type": "object",
+        "required": [
+          "found",
+          "a",
+          "b"
+        ],
+        "title": "RelationshipOut"
+      },
       "RelativesOut": {
         "properties": {
           "parents": {
@@ -6339,6 +6690,45 @@
           "payload"
         ],
         "title": "SubmitIn"
+      },
+      "TodayOut": {
+        "properties": {
+          "solar": {
+            "type": "string",
+            "format": "date",
+            "title": "Solar"
+          },
+          "lunar_day": {
+            "type": "integer",
+            "title": "Lunar Day"
+          },
+          "lunar_month": {
+            "type": "integer",
+            "title": "Lunar Month"
+          },
+          "lunar_year": {
+            "type": "integer",
+            "title": "Lunar Year"
+          },
+          "leap": {
+            "type": "boolean",
+            "title": "Leap"
+          },
+          "year_name": {
+            "type": "string",
+            "title": "Year Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "solar",
+          "lunar_day",
+          "lunar_month",
+          "lunar_year",
+          "leap",
+          "year_name"
+        ],
+        "title": "TodayOut"
       },
       "TokenIn": {
         "properties": {

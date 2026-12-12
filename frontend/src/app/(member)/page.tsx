@@ -4,20 +4,25 @@ import ReactMarkdown from "react-markdown";
 import { EventRow, NewsCard, PostCoverFallback } from "@/components/news/NewsCard";
 import { IconArrowRight, IconIncense, IconPin, IconTree, IconUsers } from "@/components/site/Icons";
 import { ImageSlot } from "@/components/site/ImageSlot";
+import { Avatar } from "@/components/people/Avatar";
 import { serverApi } from "@/lib/api/server";
 import { clanDisplayName } from "@/lib/clan";
+import { lunarDayMonth, type MemorialOut, solarParts, untilLabel } from "@/lib/lunar";
 import { categoryLabel, formatLongDate } from "@/lib/posts";
 import { getMe } from "@/lib/session";
 import { siteImage, siteImageHint } from "@/lib/siteImages";
 
 export default async function HomePage() {
   const api = await serverApi();
-  const [{ data: clan }, me, { data: latest }, { data: upcoming }] = await Promise.all([
+  const [{ data: clan }, me, { data: latest }, { data: upcoming }, { data: today }, { data: memorials }] = await Promise.all([
     api.GET("/api/clan"),
     getMe(),
     api.GET("/api/posts", { params: { query: { limit: 5 } } }),
     api.GET("/api/posts", { params: { query: { upcoming: true, limit: 4 } } }),
+    api.GET("/api/calendar/today"),
+    api.GET("/api/events/memorials", { params: { query: { days: 30, limit: 6 } } }),
   ]);
+  const memorialsSoon = memorials?.items ?? [];
   const isAdmin = me?.role === "admin";
   const name = clanDisplayName(clan?.name);
   const posts = latest?.items ?? [];
@@ -36,6 +41,12 @@ export default async function HomePage() {
             <span className="text-sm font-bold tracking-[0.35em] text-ink-soft uppercase">Gia phả dòng họ</span>
             <span className="h-px flex-1 bg-line" />
           </div>
+          {today && (
+            <p className="mt-4 text-lg font-medium text-ink-soft">
+              Hôm nay {lunarDayMonth(today.lunar_day, today.lunar_month)}
+              {today.leap ? " (nhuận)" : ""}, năm {today.year_name}
+            </p>
+          )}
           <p className="mt-6 max-w-xl text-xl leading-relaxed text-ink-soft sm:text-2xl">
             {clan?.tagline || "Nơi con cháu cùng lưu giữ cội nguồn, kết nối các thế hệ trong dòng họ."}
           </p>
@@ -209,10 +220,22 @@ export default async function HomePage() {
       <section className="pt-24">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h2 className="text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl">Sự kiện sắp tới</h2>
-          <Link href="/news?category=event" className="flex items-center gap-2 rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark">
-            Tất cả sự kiện <IconArrowRight size={18} />
+          <Link href="/events" className="flex items-center gap-2 rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark">
+            Lịch giỗ & sự kiện <IconArrowRight size={18} />
           </Link>
         </div>
+        {memorialsSoon.length > 0 && (
+          <div className="mt-10">
+            <h3 className="flex items-center gap-2 text-xl font-bold">
+              <IconIncense /> Ngày giỗ trong 30 ngày tới
+            </h3>
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {memorialsSoon.map((m) => (
+                <MemorialCard key={`${m.person.id}-${m.date}`} m={m} />
+              ))}
+            </ul>
+          </div>
+        )}
         {events.length > 0 ? (
           <ul className="mt-10 border-t border-line">
             {events.map((p) => (
@@ -247,5 +270,25 @@ function Stat({ label, value }: { label: string; value: number }) {
       <p className="text-xl font-bold">{label}</p>
       <p className="mt-2 text-7xl font-extralight tracking-tight tabular-nums sm:text-8xl">{value.toLocaleString("vi-VN")}</p>
     </div>
+  );
+}
+
+function MemorialCard({ m }: { m: MemorialOut }) {
+  const s = solarParts(m.date);
+  return (
+    <li>
+      <Link href={`/people/${m.person.id}`} className="flex items-center gap-3 rounded-3xl border border-line bg-surface p-4 hover:bg-paper-dark">
+        <Avatar url={m.person.avatar_url} name={m.person.full_name} gender={m.person.gender} size={48} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-bold">{m.person.full_name}</p>
+          <p className="text-sm text-ink-soft">
+            {s.day}/{s.month} · giỗ {lunarDayMonth(m.lunar_day, m.lunar_month)}
+          </p>
+        </div>
+        <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${m.days_until <= 7 ? "bg-son text-on-son" : "bg-paper-dark"}`}>
+          {untilLabel(m.days_until)}
+        </span>
+      </Link>
+    </li>
   );
 }

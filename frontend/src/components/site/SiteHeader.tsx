@@ -14,6 +14,7 @@ const LINKS = [
   { href: "/tree", label: "Cây gia phả" },
   { href: "/people", label: "Thành viên" },
   { href: "/news", label: "Bản tin" },
+  { href: "/events", label: "Lịch giỗ" },
   { href: "/media", label: "Thư viện" },
 ];
 
@@ -153,6 +154,7 @@ export function SiteHeader({
                 </p>
                 <Link href="/me" className="block rounded-2xl px-3 py-2.5 hover:bg-paper-dark">Tài khoản của tôi</Link>
                 <Link href="/me/requests" className="block rounded-2xl px-3 py-2.5 hover:bg-paper-dark">Đề xuất của tôi</Link>
+                <Link href="/relationship" className="block rounded-2xl px-3 py-2.5 hover:bg-paper-dark">Xưng hô trong họ</Link>
                 <button type="button" onClick={logout} className="block w-full rounded-2xl px-3 py-2.5 text-left text-danger hover:bg-paper-dark">
                   Đăng xuất
                 </button>
