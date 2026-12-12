@@ -1,6 +1,7 @@
 """Schema hồ sơ người & quan hệ, dùng chung cho API xem và payload đề xuất."""
 
 import uuid
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -215,6 +216,9 @@ class DescriptionOut(DescriptionIn):
 
 
 class PersonOut(PersonSummary):
+    next_memorial: date | None = None  # ngày dương lịch của lần giỗ tới
+    memorial_derived: bool = False
+    memorial_lunar: str | None = None  # "10/3" (ngày/tháng âm)
     taboo_name: str | None
     alt_names: list[str]
     birth_order: int | None

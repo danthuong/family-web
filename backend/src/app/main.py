@@ -7,10 +7,12 @@ from app.api import (
     auth,
     clan,
     dev_media,
+    events,
     media,
     notifications,
     people,
     posts,
+    relationship,
     requests,
 )
 from app.api.deps import require_admin, require_member
@@ -52,9 +54,11 @@ def create_app() -> FastAPI:
     # MẶC ĐỊNH TỪ CHỐI: mọi router dữ liệu phải nằm dưới một trong hai nhóm này.
     member = APIRouter(dependencies=[Depends(require_member)])
     member.include_router(clan.router)
+    member.include_router(events.router)
     member.include_router(media.router)
     member.include_router(notifications.router)
     member.include_router(people.router)
+    member.include_router(relationship.router)
     member.include_router(posts.router)
     member.include_router(requests.router)
     admin = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])

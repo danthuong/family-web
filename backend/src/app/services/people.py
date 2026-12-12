@@ -279,6 +279,7 @@ async def person_out(db: AsyncSession, p: Person) -> PersonOut:
         f: getattr(p, f)
         for f in PersonOut.model_fields
         if f not in base
+        and hasattr(p, f)
         and f not in ("education", "descriptions", "descendant_count", "linked_user_name")
     }
     return PersonOut(

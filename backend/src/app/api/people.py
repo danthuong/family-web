@@ -16,7 +16,7 @@ from app.schemas.person import (
     TreeOut,
     TreeUnion,
 )
-from app.services import people
+from app.services import events, lunar, people
 from app.services.media_urls import attach_avatars
 
 # Giới hạn tốc độ đọc theo tài khoản (chống cào dữ liệu kể cả khi đã đăng nhập).
@@ -63,6 +63,10 @@ async def get_person(person_id: uuid.UUID, db: DB) -> PersonOut:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Không tìm thấy hồ sơ.")
     out = await people.person_out(db, person)
     await attach_avatars(db, [out], [person])
+    if (m := events.memorial_of(person)) is not None:
+        out.next_memorial = lunar.next_memorial(m.month, m.day, events.today_vn())[0]
+        out.memorial_derived = m.derived
+        out.memorial_lunar = f"{m.day}/{m.month}"
     return out
 
 
