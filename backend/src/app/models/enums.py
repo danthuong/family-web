@@ -24,6 +24,7 @@ class TokenPurpose(StrEnum):
     VERIFY_EMAIL = "verify_email"
     RESET_PASSWORD = "reset_password"  # noqa: S105 — tên mục đích token, không phải mật khẩu
     INVITE = "invite"
+    MFA_LOGIN = "mfa_login"  # bước 2 khi đăng nhập (sống 5 phút)
 
 
 class Gender(StrEnum):

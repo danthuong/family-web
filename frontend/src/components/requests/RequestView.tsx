@@ -91,6 +91,15 @@ export function RequestView({ r }: { r: RequestDetail }) {
     );
   }
 
+  if (r.kind === "person_merge") {
+    return (
+      <p>
+        Gộp hồ sơ <PersonLink id={payload.remove_id} names={names} /> vào <PersonLink id={payload.keep_id} names={names} /> (giữ lại hồ sơ
+        sau). Lý do: <em>{String(payload.reason ?? "")}</em>
+      </p>
+    );
+  }
+
   if (r.kind === "relation_create" || r.kind === "relation_delete") {
     const rel = (payload.relation ?? {}) as P;
     const verb = r.kind === "relation_create" ? "Nối quan hệ" : "Gỡ quan hệ";

@@ -6,6 +6,7 @@ const INPUT =
 export function Field({
   label,
   hint,
+  className = "",
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   const id = useId();
@@ -14,7 +15,7 @@ export function Field({
       <label htmlFor={id} className="font-medium">
         {label}
       </label>
-      <input id={id} className={INPUT} {...props} />
+      <input id={id} className={`${INPUT} ${className}`} {...props} />
       {hint && <p className="text-sm text-ink-soft">{hint}</p>}
     </div>
   );

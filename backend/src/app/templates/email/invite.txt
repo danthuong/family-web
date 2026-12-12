@@ -1,0 +1,8 @@
+Chào {{ full_name }},
+
+{{ inviter_name }} mời bạn tham gia trang gia phả của dòng họ.
+
+Bấm vào link sau để đặt mật khẩu và đăng nhập (link dùng được một lần, hết hạn sau 7 ngày):
+{{ app_url }}/accept-invite?token={{ token }}
+
+Trang gia phả chỉ dành cho người trong họ. Nếu bạn không biết lời mời này, hãy bỏ qua email.

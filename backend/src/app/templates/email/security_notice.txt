@@ -1,0 +1,6 @@
+Chào {{ full_name }},
+
+{{ message }}
+
+Nếu không phải bạn thực hiện, hãy đổi mật khẩu ngay tại {{ app_url }}/forgot-password
+và báo cho ban quản trị dòng họ.

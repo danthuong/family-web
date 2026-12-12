@@ -91,7 +91,7 @@ async def build_detail(db: DB, req: ChangeRequest) -> RequestDetail:
 
     ids: set[str] = {i for x in issue_dicts for i in x.get("person_ids", [])}
     ids |= {c.id for c in cand}
-    for key in ("person_id",):
+    for key in ("person_id", "keep_id", "remove_id"):
         if req.payload.get(key):
             ids.add(req.payload[key])
     rel = req.payload.get("relation") or {}

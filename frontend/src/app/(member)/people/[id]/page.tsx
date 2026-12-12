@@ -4,7 +4,7 @@ import ReactMarkdown from "react-markdown";
 
 import { Avatar } from "@/components/people/Avatar";
 import { PersonRow } from "@/components/people/PersonRow";
-import { DeletePerson, LinkExisting, RemoveRelation } from "@/components/people/ProfileActions";
+import { DeletePerson, LinkExisting, MergePerson, RemoveRelation } from "@/components/people/ProfileActions";
 import { Badge } from "@/components/ui/Badge";
 import { serverApi } from "@/lib/api/server";
 import { EDUCATION_LABELS, GENDER_LABELS, lifespan, partialDate } from "@/lib/person";
@@ -192,6 +192,7 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
 
           <div className="flex flex-col gap-3">
             <LinkExisting person={p} isAdmin={isAdmin} excludeIds={relatedIds} />
+            <MergePerson person={p} isAdmin={isAdmin} />
             <DeletePerson person={p} isAdmin={isAdmin} />
           </div>
         </div>

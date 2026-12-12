@@ -4,7 +4,21 @@ import { serverApi } from "@/lib/api/server";
 import { requireAdmin } from "@/lib/session";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
+  const me = await requireAdmin();
+  if (!me.totp_enabled) {
+    return (
+      <div className="mx-auto flex max-w-xl flex-col gap-4 rounded-2xl border border-line bg-white p-8 text-center">
+        <h1 className="font-serif text-2xl font-semibold text-son">Cần bật xác thực 2 lớp</h1>
+        <p className="text-ink-soft">
+          Để bảo vệ dữ liệu dòng họ, quản trị viên phải bật xác thực 2 lớp (mã 6 số trên điện thoại) trước khi dùng trang
+          quản trị. Việc này chỉ mất khoảng 2 phút.
+        </p>
+        <Link href="/me#2fa" className="self-center rounded-lg bg-son px-6 py-3 font-semibold text-white hover:bg-son-dark">
+          Thiết lập ngay
+        </Link>
+      </div>
+    );
+  }
   const api = await serverApi();
   const [{ data: users }, { data: reqs }] = await Promise.all([
     api.GET("/api/admin/users/counts"),
@@ -14,6 +28,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/requests", label: "Đề xuất", count: reqs?.pending ?? 0 },
     { href: "/admin/users", label: "Tài khoản", count: users?.pending ?? 0 },
     { href: "/admin/activity", label: "Nhật ký", count: 0 },
+    { href: "/admin/deleted", label: "Hồ sơ đã xoá", count: 0 },
     { href: "/admin/settings", label: "Thông tin dòng họ", count: 0 },
   ];
   return (

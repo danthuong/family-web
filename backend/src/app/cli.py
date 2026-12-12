@@ -1,6 +1,7 @@
 """Lệnh quản trị chạy trên máy chủ.
 
 uv run python -m app.cli create-admin
+uv run python -m app.cli reset-2fa --email ai@example.com   # khi mất điện thoại
 """
 
 import argparse
@@ -15,7 +16,9 @@ from app.db.base import utcnow
 from app.db.session import SessionLocal
 from app.models import User
 from app.models.enums import UserRole, UserStatus
+from app.services import totp
 from app.services.audit import audit
+from app.services.sessions import revoke_all
 
 
 async def create_admin(email: str, full_name: str, password: str) -> None:
@@ -46,13 +49,36 @@ async def create_admin(email: str, full_name: str, password: str) -> None:
         await db.commit()
 
 
+async def reset_2fa(email: str) -> bool:
+    async with SessionLocal() as db:
+        user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
+        if user is None:
+            return False
+        totp.disable(user)
+        await revoke_all(db, user.id)
+        audit(db, action="user.totp_reset_cli", entity="user", entity_id=user.id)
+        await db.commit()
+        return True
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("create-admin", help="Tạo (hoặc nâng quyền) tài khoản admin")
     p.add_argument("--email")
     p.add_argument("--name")
+    r = sub.add_parser("reset-2fa", help="Tắt 2FA của một tài khoản (người đó thiết lập lại)")
+    r.add_argument("--email", required=True)
     args = parser.parse_args()
+
+    if args.command == "reset-2fa":
+        email = args.email.strip().lower()
+        if input(f"Tắt 2FA và đăng xuất mọi thiết bị của {email}? [y/N] ").strip().lower() != "y":
+            sys.exit("Đã huỷ.")
+        if not asyncio.run(reset_2fa(email)):
+            sys.exit("Không tìm thấy tài khoản.")
+        print("Đã tắt 2FA. Người dùng cần thiết lập lại sau khi đăng nhập.")
+        return
 
     if args.command == "create-admin":
         email = (args.email or input("Email: ")).strip().lower()

@@ -153,6 +153,14 @@ class PersonDeletePayload(StrictModel):
     reason: Annotated[str, Field(min_length=3, max_length=1000)]
 
 
+class PersonMergePayload(StrictModel):
+    """Gộp hai hồ sơ trùng: giữ `keep_id`, chuyển mọi quan hệ của `remove_id` sang rồi ẩn nó."""
+
+    keep_id: uuid.UUID
+    remove_id: uuid.UUID
+    reason: Annotated[str, Field(min_length=3, max_length=1000)]
+
+
 class ParentChildRel(StrictModel):
     type: Literal["parent_child"]
     parent_id: uuid.UUID

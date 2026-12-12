@@ -66,3 +66,45 @@ class MeOut(BaseModel):
 
 class MessageOut(BaseModel):
     message: str
+
+
+# ---------- 2FA ----------
+
+
+class MfaRequiredOut(BaseModel):
+    """Mật khẩu đúng nhưng cần thêm mã 2FA. Chưa có phiên đăng nhập."""
+
+    mfa_required: bool = True
+    mfa_token: str
+
+
+class LoginMfaIn(StrictModel):
+    mfa_token: str = Field(min_length=10, max_length=100)
+    code: str = Field(min_length=6, max_length=20)  # mã 6 số hoặc mã khôi phục xxxxx-xxxxx
+
+
+class PasswordIn(StrictModel):
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+
+
+class PasswordCodeIn(StrictModel):
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+    code: str = Field(min_length=6, max_length=20)
+
+
+class CodeIn(StrictModel):
+    code: str = Field(min_length=6, max_length=20)
+
+
+class TotpSetupOut(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class RecoveryCodesOut(BaseModel):
+    recovery_codes: list[str]
+
+
+class AcceptInviteIn(StrictModel):
+    token: str = Field(min_length=10, max_length=100)
+    password: str = Field(max_length=PASSWORD_MAX)

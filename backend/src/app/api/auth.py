@@ -14,19 +14,27 @@ from app.core.security import (
 )
 from app.db.base import utcnow
 from app.models import AuthToken, User
-from app.models.enums import TokenPurpose, UserStatus
+from app.models.enums import TokenPurpose, UserRole, UserStatus
 from app.schemas.auth import (
+    AcceptInviteIn,
     ChangePasswordIn,
     ClaimIn,
+    CodeIn,
     EmailIn,
     LoginIn,
+    LoginMfaIn,
     MeOut,
     MessageOut,
+    MfaRequiredOut,
+    PasswordCodeIn,
+    PasswordIn,
+    RecoveryCodesOut,
     RegisterIn,
     ResetPasswordIn,
     TokenIn,
+    TotpSetupOut,
 )
-from app.services import rate_limit
+from app.services import rate_limit, totp
 from app.services.audit import audit
 from app.services.jobs import enqueue_email
 from app.services.notify import on_email_verified
@@ -190,7 +198,9 @@ async def resend_verification(auth: Session, db: DB) -> MessageOut:
 
 
 @router.post("/login")
-async def login(body: LoginIn, request: Request, response: Response, db: DB) -> MeOut:
+async def login(
+    body: LoginIn, request: Request, response: Response, db: DB
+) -> MeOut | MfaRequiredOut:
     settings = get_settings()
     ip = client_ip(request)
     await rate_limit.enforce(db, f"login:ip:{ip}", limit=20, window_seconds=15 * 60)
@@ -243,12 +253,80 @@ async def login(body: LoginIn, request: Request, response: Response, db: DB) -> 
     user.failed_login_count = 0
     user.lock_count = 0
     user.locked_until = None
-    user.last_login_at = now
+
+    if user.totp_enabled_at is not None:
+        # Bước 2: chưa tạo phiên, chỉ phát một token ngắn hạn để nhập mã 6 số.
+        mfa_token = await _issue_token(db, user, TokenPurpose.MFA_LOGIN, timedelta(minutes=5))
+        await db.commit()
+        return MfaRequiredOut(mfa_token=mfa_token)
+
+    return await _finish_login(db, request, response, user, ip)
+
+
+async def _finish_login(
+    db: DB, request: Request, response: Response, user: User, ip: str | None, via: str = "password"
+) -> MeOut:
+    user.last_login_at = utcnow()
     raw = await create_session(db, user, ip=ip, user_agent=request.headers.get("user-agent"))
-    audit(db, action="auth.login", entity="user", entity_id=user.id, actor_id=user.id, ip=ip)
+    audit(
+        db,
+        action="auth.login",
+        entity="user",
+        entity_id=user.id,
+        actor_id=user.id,
+        ip=ip,
+        after={"via": via} if via != "password" else None,
+    )
     await db.commit()
     _set_session_cookie(response, raw)
     return to_me(user)
+
+
+@router.post("/login/mfa")
+async def login_mfa(body: LoginMfaIn, request: Request, response: Response, db: DB) -> MeOut:
+    ip = client_ip(request)
+    await rate_limit.enforce(db, f"mfa:ip:{ip}", limit=30, window_seconds=15 * 60)
+    token = (
+        await db.execute(
+            select(AuthToken)
+            .where(
+                AuthToken.token_hash == hash_token(body.mfa_token),
+                AuthToken.purpose == TokenPurpose.MFA_LOGIN,
+            )
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    expired = HTTPException(
+        status.HTTP_400_BAD_REQUEST, detail="Phiên đăng nhập đã hết hạn. Hãy nhập lại mật khẩu."
+    )
+    if token is None or token.used_at is not None or token.expires_at <= utcnow():
+        raise expired
+    # Tối đa 5 lần thử cho mỗi lượt đăng nhập; sai quá thì phải nhập lại mật khẩu.
+    if await rate_limit.count_hit(db, f"mfa:token:{token.id}", window_seconds=600) > 5:
+        token.used_at = utcnow()
+        await db.commit()
+        raise expired
+    user = await db.get(User, token.user_id, with_for_update=True)
+    if user is None or user.totp_enabled_at is None:
+        raise expired
+    ok, recovery = totp.verify_any(user, body.code)
+    if not ok:
+        audit(db, action="auth.mfa_failed", entity="user", entity_id=user.id, ip=ip)
+        await db.commit()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Mã xác thực không đúng.")
+    token.used_at = utcnow()
+    if recovery:
+        enqueue_email(
+            db,
+            user.email,
+            "security_notice",
+            full_name=user.full_name,
+            message="Bạn vừa đăng nhập bằng một mã khôi phục. Mỗi mã chỉ dùng được một lần; "
+            f"bạn còn {len(user.totp_recovery_hashes or [])} mã.",
+        )
+    return await _finish_login(
+        db, request, response, user, ip, via="recovery_code" if recovery else "totp"
+    )
 
 
 @router.post("/logout")
@@ -362,3 +440,132 @@ async def change_password(
     )
     await db.commit()
     return MessageOut(message="Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.")
+
+
+# ---------- 2FA: thiết lập / tắt ----------
+
+
+async def _reauth(db: DB, user: User, password: str) -> None:
+    """Thao tác bảo mật phải nhập lại mật khẩu (phòng trường hợp phiên bị lấy cắp)."""
+    await rate_limit.enforce(db, f"reauth:user:{user.id}", limit=10, window_seconds=HOUR)
+    ok, _ = verify_password(password, user.password_hash)
+    if not ok:
+        await db.commit()  # giữ lượt đếm rate limit
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Mật khẩu không đúng.")
+
+
+@router.post("/totp/setup")
+async def totp_setup(body: PasswordIn, auth: Session, db: DB) -> TotpSetupOut:
+    user = auth.user
+    if not user.is_member:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Tài khoản chưa được duyệt.")
+    if user.totp_enabled_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Xác thực 2 lớp đã được bật.")
+    await _reauth(db, user, body.password)
+    secret = totp.new_secret()
+    totp.set_pending_secret(user, secret)
+    await db.commit()
+    return TotpSetupOut(secret=secret, otpauth_uri=totp.provisioning_uri(secret, user.email))
+
+
+@router.post("/totp/enable")
+async def totp_enable(body: CodeIn, request: Request, auth: Session, db: DB) -> RecoveryCodesOut:
+    user = auth.user
+    if user.totp_enabled_at is not None or not user.totp_secret_enc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Hãy bắt đầu thiết lập lại.")
+    await rate_limit.enforce(db, f"totp_enable:user:{user.id}", limit=10, window_seconds=600)
+    if not totp.verify_code(user, body.code):
+        await db.commit()
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="Mã không đúng. Kiểm tra giờ trên điện thoại có chính xác không rồi thử lại.",
+        )
+    user.totp_enabled_at = utcnow()
+    codes = totp.new_recovery_codes(user)
+    # Các phiên khác chưa qua 2FA → đăng xuất hết, chỉ giữ phiên vừa chứng minh được mã.
+    await revoke_all(db, user.id, except_id=auth.session.id)
+    audit(
+        db,
+        action="auth.totp_enabled",
+        entity="user",
+        entity_id=user.id,
+        actor_id=user.id,
+        ip=client_ip(request),
+    )
+    enqueue_email(
+        db,
+        user.email,
+        "security_notice",
+        full_name=user.full_name,
+        message="Xác thực 2 lớp đã được bật cho tài khoản của bạn.",
+    )
+    await db.commit()
+    return RecoveryCodesOut(recovery_codes=codes)
+
+
+@router.post("/totp/disable")
+async def totp_disable(body: PasswordCodeIn, request: Request, auth: Session, db: DB) -> MessageOut:
+    user = auth.user
+    if user.role == UserRole.ADMIN:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, detail="Quản trị viên bắt buộc dùng xác thực 2 lớp."
+        )
+    if user.totp_enabled_at is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Xác thực 2 lớp chưa bật.")
+    await _reauth(db, user, body.password)
+    ok, _ = totp.verify_any(user, body.code)
+    if not ok:
+        await db.commit()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Mã xác thực không đúng.")
+    totp.disable(user)
+    audit(
+        db,
+        action="auth.totp_disabled",
+        entity="user",
+        entity_id=user.id,
+        actor_id=user.id,
+        ip=client_ip(request),
+    )
+    enqueue_email(
+        db,
+        user.email,
+        "security_notice",
+        full_name=user.full_name,
+        message="Xác thực 2 lớp đã bị tắt. Nếu không phải bạn, hãy đổi mật khẩu ngay.",
+    )
+    await db.commit()
+    return MessageOut(message="Đã tắt xác thực 2 lớp.")
+
+
+@router.post("/totp/recovery-codes")
+async def totp_recovery_codes(body: PasswordCodeIn, auth: Session, db: DB) -> RecoveryCodesOut:
+    user = auth.user
+    if user.totp_enabled_at is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Xác thực 2 lớp chưa bật.")
+    await _reauth(db, user, body.password)
+    if not totp.verify_code(user, body.code):
+        await db.commit()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Mã xác thực không đúng.")
+    codes = totp.new_recovery_codes(user)
+    await db.commit()
+    return RecoveryCodesOut(recovery_codes=codes)
+
+
+# ---------- Lời mời ----------
+
+
+@router.post("/accept-invite")
+async def accept_invite(
+    body: AcceptInviteIn, request: Request, response: Response, db: DB
+) -> MeOut:
+    ip = client_ip(request)
+    await rate_limit.enforce(db, f"invite:ip:{ip}", limit=20, window_seconds=HOUR)
+    user = await _consume_token(db, body.token, TokenPurpose.INVITE)
+    _weak_password(password_problem(body.password, email=user.email, full_name=user.full_name))
+    user.password_hash = hash_password(body.password)
+    user.password_changed_at = utcnow()
+    user.email_verified_at = user.email_verified_at or utcnow()  # nhận được thư mời = sở hữu email
+    audit(
+        db, action="user.invite_accepted", entity="user", entity_id=user.id, actor_id=user.id, ip=ip
+    )
+    return await _finish_login(db, request, response, user, ip)

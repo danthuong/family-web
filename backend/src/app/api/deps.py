@@ -59,10 +59,25 @@ async def require_member(auth: Annotated[AuthContext, Depends(require_session)])
     return auth
 
 
+MFA_SETUP_REQUIRED = "mfa_setup_required"
+
+
 async def require_admin(auth: Annotated[AuthContext, Depends(require_member)]) -> AuthContext:
-    # Giai đoạn 3: bắt buộc admin đã bật 2FA (totp_enabled_at) và phiên đã qua bước 2FA.
+    """Admin bắt buộc đã bật 2FA.
+
+    Khi bật 2FA mọi phiên khác bị thu hồi, và từ đó đăng nhập luôn phải qua mã 6 số,
+    nên mọi phiên còn sống của admin đã bật 2FA đều là phiên đã qua bước 2FA.
+    """
     if auth.user.role != UserRole.ADMIN:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Chỉ dành cho quản trị viên.")
+    if auth.user.totp_enabled_at is None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": MFA_SETUP_REQUIRED,
+                "message": "Quản trị viên cần bật xác thực 2 lớp trước khi dùng trang quản trị.",
+            },
+        )
     return auth
 
 

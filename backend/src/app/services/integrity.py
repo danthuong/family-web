@@ -24,6 +24,7 @@ from app.schemas.person import (
     PersonCreatePayload,
     PersonData,
     PersonDeletePayload,
+    PersonMergePayload,
     PersonUpdatePayload,
     RelationPayload,
     UnionRel,
@@ -449,6 +450,8 @@ async def check(
         return await _check_delete(db, PersonDeletePayload.model_validate(payload))
     if kind in (RequestKind.RELATION_CREATE, RequestKind.RELATION_DELETE):
         return await _check_relation(db, kind, RelationPayload.model_validate(payload))
+    if kind == RequestKind.PERSON_MERGE:
+        return await _check_merge(db, PersonMergePayload.model_validate(payload))
     return CheckResult([], [])
 
 
@@ -738,6 +741,87 @@ async def _check_relation(db: AsyncSession, kind: RequestKind, p: RelationPayloa
                 "warning",
                 f"Hai người chênh {abs(gap)} tuổi.",
                 [str(a.id), str(b.id)],
+            )
+        )
+    return CheckResult(issues, [])
+
+
+async def _check_merge(db: AsyncSession, p: PersonMergePayload) -> CheckResult:
+    """Gộp hai hồ sơ: chặn khi gộp sẽ làm hỏng cây, cảnh báo khi thông tin khác nhau nhiều."""
+    keep = await people.get_person(db, p.keep_id)
+    remove = await people.get_person(db, p.remove_id)
+    if keep is None:
+        return CheckResult([_missing(p.keep_id)], [])
+    if remove is None:
+        return CheckResult([_missing(p.remove_id)], [])
+    ids = [str(keep.id), str(remove.id)]
+    issues: list[Issue] = []
+    if keep.id == remove.id:
+        return CheckResult([Issue("merge_same", "error", "Hai hồ sơ là một.", ids)], [])
+    if await people.is_ancestor(db, keep.id, remove.id) or await people.is_ancestor(
+        db, remove.id, keep.id
+    ):
+        issues.append(
+            Issue(
+                "merge_lineal",
+                "error",
+                "Một người là tổ tiên của người kia — không thể là cùng một người.",
+                ids,
+            )
+        )
+    parents = {pp.id for pp, _ in await people.parents_of(db, keep.id)} | {
+        pp.id for pp, _ in await people.parents_of(db, remove.id)
+    }
+    parents -= {keep.id, remove.id}
+    if len(parents) > 2:
+        issues.append(
+            Issue(
+                "merge_too_many_parents",
+                "error",
+                f"Sau khi gộp sẽ có {len(parents)} cha/mẹ. Hãy gỡ bớt quan hệ cha mẹ sai trước.",
+                ids + [str(x) for x in parents],
+            )
+        )
+    elif len(parents) == 2:
+        keep_parents = {pp.id for pp, _ in await people.parents_of(db, keep.id)}
+        remove_parents = {pp.id for pp, _ in await people.parents_of(db, remove.id)}
+        if keep_parents and remove_parents and keep_parents != remove_parents:
+            issues.append(
+                Issue(
+                    "merge_different_parents",
+                    "warning",
+                    "Hai hồ sơ đang có cha/mẹ khác nhau — kiểm tra kỹ đây có thật là một người.",
+                    ids,
+                )
+            )
+    if keep.gender != remove.gender and Gender.UNKNOWN not in (keep.gender, remove.gender):
+        issues.append(Issue("merge_gender", "warning", "Hai hồ sơ khác giới tính.", ids))
+    if keep.birth_y and remove.birth_y and abs(keep.birth_y - remove.birth_y) > 2:
+        issues.append(
+            Issue(
+                "merge_birth_year",
+                "warning",
+                f"Năm sinh khác nhau: {keep.birth_y} và {remove.birth_y}.",
+                ids,
+            )
+        )
+    if keep.death_y and remove.death_y and keep.death_y != remove.death_y:
+        issues.append(
+            Issue(
+                "merge_death_year",
+                "warning",
+                f"Năm mất khác nhau: {keep.death_y} và {remove.death_y}.",
+                ids,
+            )
+        )
+    if keep.in_clan != remove.in_clan:
+        issues.append(
+            Issue(
+                "merge_in_clan",
+                "info",
+                "Một hồ sơ là người trong họ, một hồ sơ là dâu/rể. "
+                "Hồ sơ giữ lại sẽ là người trong họ.",
+                ids,
             )
         )
     return CheckResult(issues, [])

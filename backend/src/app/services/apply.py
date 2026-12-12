@@ -3,7 +3,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import delete, text, update
+from sqlalchemy import delete, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.text import normalize_name
@@ -11,6 +11,7 @@ from app.db.base import utcnow
 from app.models import (
     ChangeRequest,
     ClanSettings,
+    MediaPerson,
     ParentChild,
     Person,
     PersonDescription,
@@ -18,12 +19,14 @@ from app.models import (
     Union,
     User,
 )
-from app.models.enums import RequestKind
+from app.models.enums import ParentKind, RequestKind, UnionStatus
 from app.schemas.person import (
+    EDITABLE_FIELDS,
     ParentChildRel,
     PersonCreatePayload,
     PersonData,
     PersonDeletePayload,
+    PersonMergePayload,
     PersonUpdatePayload,
     RelationPayload,
     UnionRel,
@@ -237,8 +240,7 @@ async def _delete(
         raise ApplyError("Người này còn con trong cây.")
     before = await people.snapshot(db, person)
     # Giữ lại quan hệ trong nhật ký để khôi phục được.
-    parents = [str(p.id) for p, _ in await people.parents_of(db, person.id)]
-    spouses = [str(p.id) for p, _ in await people.spouses_of(db, person.id)]
+    relations = await relations_record(db, person.id)
     await db.execute(delete(ParentChild).where(ParentChild.child_id == person.id))
     await db.execute(
         delete(Union).where((Union.partner_a_id == person.id) | (Union.partner_b_id == person.id))
@@ -254,7 +256,7 @@ async def _delete(
         entity="person",
         entity_id=person.id,
         actor_id=actor_id,
-        before={**before, "parents": parents, "spouses": spouses},
+        before={**before, "relations": relations},
         after={"reason": payload.reason},
         request_id=req.id,
         ip=ip,
@@ -331,6 +333,234 @@ async def _relation(
     return target
 
 
+async def relations_record(db: AsyncSession, person_id: uuid.UUID) -> dict[str, list]:
+    """Mọi quan hệ của một người dưới dạng JSON — lưu vào nhật ký để khôi phục."""
+    return {
+        "parents": [
+            {"id": str(p.id), "kind": pc.kind.value}
+            for p, pc in await people.parents_of(db, person_id)
+        ],
+        "children": [
+            {"id": str(c.id), "kind": pc.kind.value}
+            for c, pc in await people.children_of(db, person_id)
+        ],
+        "unions": [
+            {
+                "id": str(sp.id),
+                "ordinal": u.ordinal,
+                "status": u.status.value,
+                "start_y": u.start_y,
+                "end_y": u.end_y,
+            }
+            for sp, u in await people.spouses_of(db, person_id)
+        ],
+    }
+
+
+async def _union_exists(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> bool:
+    row = await db.execute(
+        select(Union.id).where(
+            or_(
+                (Union.partner_a_id == a) & (Union.partner_b_id == b),
+                (Union.partner_a_id == b) & (Union.partner_b_id == a),
+            )
+        )
+    )
+    return row.first() is not None
+
+
+async def _edge_exists(db: AsyncSession, parent: uuid.UUID, child: uuid.UUID) -> bool:
+    row = await db.execute(
+        select(ParentChild.parent_id).where(
+            ParentChild.parent_id == parent, ParentChild.child_id == child
+        )
+    )
+    return row.first() is not None
+
+
+async def restore_relations(
+    db: AsyncSession, person_id: uuid.UUID, rec: dict[str, list]
+) -> list[dict[str, str]]:
+    """Tạo lại các quan hệ đã lưu (bỏ qua người không còn tồn tại / quan hệ đã có)."""
+    alive_ids = {
+        r.id
+        for r in await db.execute(
+            people.alive(select(Person.id)).where(
+                Person.id.in_(
+                    [
+                        uuid.UUID(x["id"])
+                        for k in ("parents", "children", "unions")
+                        for x in rec.get(k, [])
+                    ]
+                )
+            )
+        )
+    }
+    created: list[dict[str, str]] = []
+    for link in rec.get("parents", []):
+        pid = uuid.UUID(link["id"])
+        if pid in alive_ids and not await _edge_exists(db, pid, person_id):
+            db.add(ParentChild(parent_id=pid, child_id=person_id, kind=ParentKind(link["kind"])))
+            created.append(
+                {"type": "parent_child", "parent_id": str(pid), "child_id": str(person_id)}
+            )
+    for link in rec.get("children", []):
+        cid = uuid.UUID(link["id"])
+        if cid in alive_ids and not await _edge_exists(db, person_id, cid):
+            db.add(ParentChild(parent_id=person_id, child_id=cid, kind=ParentKind(link["kind"])))
+            created.append(
+                {"type": "parent_child", "parent_id": str(person_id), "child_id": str(cid)}
+            )
+    for u in rec.get("unions", []):
+        sid = uuid.UUID(u["id"])
+        if sid in alive_ids and sid != person_id and not await _union_exists(db, person_id, sid):
+            db.add(
+                Union(
+                    partner_a_id=person_id,
+                    partner_b_id=sid,
+                    ordinal=u.get("ordinal"),
+                    status=UnionStatus(u.get("status") or "married"),
+                    start_y=u.get("start_y"),
+                    end_y=u.get("end_y"),
+                )
+            )
+            created.append(
+                {"type": "union", "partner_a_id": str(person_id), "partner_b_id": str(sid)}
+            )
+    await db.flush()
+    return created
+
+
+async def regenerate(db: AsyncSession, person: Person) -> None:
+    """Tính lại đời thứ cho một người (theo cha/mẹ trong họ) và cả nhánh dưới."""
+    if not person.in_clan:
+        return
+    gens = [
+        p.generation
+        for p, _ in await people.parents_of(db, person.id)
+        if p.in_clan and p.generation
+    ]
+    if gens:
+        await renumber_subtree(db, person.id, min(gens) + 1)
+    elif await people.founder_id(db) == person.id:
+        await renumber_subtree(db, person.id, 1)
+
+
+MERGE_SCALARS = tuple(
+    f for f in EDITABLE_FIELDS if f not in (*LIST_FIELDS, "alt_names", "full_name")
+)
+
+
+async def _merge(
+    db: AsyncSession, req: ChangeRequest, actor_id: uuid.UUID, ip: str | None
+) -> uuid.UUID:
+    payload = PersonMergePayload.model_validate(req.payload)
+    keep = await people.get_person(db, payload.keep_id, lock=True)
+    remove = await people.get_person(db, payload.remove_id, lock=True)
+    if keep is None or remove is None or keep.id == remove.id:
+        raise ApplyError("Hồ sơ không còn tồn tại.")
+    keep_before = await people.snapshot(db, keep)
+    remove_before = await people.snapshot(db, remove)
+    rec = await relations_record(db, remove.id)
+
+    # 1) Chuyển quan hệ của hồ sơ bị gộp sang hồ sơ giữ lại.
+    await db.execute(
+        delete(ParentChild).where(
+            or_(ParentChild.parent_id == remove.id, ParentChild.child_id == remove.id)
+        )
+    )
+    await db.execute(
+        delete(Union).where(or_(Union.partner_a_id == remove.id, Union.partner_b_id == remove.id))
+    )
+    await db.flush()
+    rec_for_keep = {k: [x for x in v if x["id"] != str(keep.id)] for k, v in rec.items()}
+    moved = await restore_relations(db, keep.id, rec_for_keep)
+
+    # 2) Điền các trường còn trống từ hồ sơ bị gộp; nối danh sách.
+    filled = []
+    for f in MERGE_SCALARS:
+        if getattr(keep, f) in (None, "") and getattr(remove, f) not in (None, "", False):
+            setattr(keep, f, getattr(remove, f))
+            filled.append(f)
+    names = list(keep.alt_names or [])
+    for n in [remove.full_name, *(remove.alt_names or [])]:
+        if n and n != keep.full_name and n not in names:
+            names.append(n)
+    keep.alt_names = names
+    k_edu, k_desc = await people.load_lists(db, keep.id)
+    r_edu, r_desc = await people.load_lists(db, remove.id)
+    edu_keys = {(e.level, e.school, e.major, e.from_y) for e in k_edu}
+    for i, e in enumerate(r_edu):
+        if (e.level, e.school, e.major, e.from_y) not in edu_keys:
+            db.add(
+                PersonEducation(
+                    person_id=keep.id,
+                    level=e.level,
+                    school=e.school,
+                    major=e.major,
+                    from_y=e.from_y,
+                    to_y=e.to_y,
+                    note=e.note,
+                    sort_order=len(k_edu) + i,
+                )
+            )
+    desc_keys = {(d.label, d.content) for d in k_desc}
+    for i, d in enumerate(r_desc):
+        if (d.label, d.content) not in desc_keys:
+            db.add(
+                PersonDescription(
+                    person_id=keep.id,
+                    label=d.label,
+                    content=d.content,
+                    sort_order=len(k_desc) + i,
+                )
+            )
+    if remove.in_clan and not keep.in_clan:
+        keep.in_clan = True
+    if keep.avatar_media_id is None and remove.avatar_media_id is not None:
+        keep.avatar_media_id = remove.avatar_media_id
+    _refresh_name(keep)
+
+    # 3) Ảnh được gắn tên, tài khoản liên kết, Thủy tổ.
+    await db.execute(
+        text(
+            "INSERT INTO media_people (media_id, person_id) "
+            "SELECT media_id, :keep FROM media_people WHERE person_id = :remove "
+            "ON CONFLICT DO NOTHING"
+        ),
+        {"keep": keep.id, "remove": remove.id},
+    )
+    await db.execute(delete(MediaPerson).where(MediaPerson.person_id == remove.id))
+    keep_has_user = (await db.execute(select(User.id).where(User.person_id == keep.id))).first()
+    await db.execute(
+        update(User)
+        .where(User.person_id == remove.id)
+        .values(person_id=None if keep_has_user else keep.id)
+    )
+    clan = await db.get(ClanSettings, 1)
+    if clan and clan.founder_person_id == remove.id:
+        clan.founder_person_id = keep.id
+
+    remove.deleted_at = utcnow()
+    remove.merged_into_id = keep.id
+    await db.flush()
+    await regenerate(db, keep)
+    await _sync_spouse_generations(db, keep.id)
+
+    audit(
+        db,
+        action="person.merged",
+        entity="person",
+        entity_id=remove.id,
+        actor_id=actor_id,
+        before={**remove_before, "relations": rec, "keep": keep_before},
+        after={"keep_id": str(keep.id), "moved": moved, "filled": filled, "reason": payload.reason},
+        request_id=req.id,
+        ip=ip,
+    )
+    return keep.id
+
+
 async def apply_request(
     db: AsyncSession, req: ChangeRequest, *, actor_id: uuid.UUID, ip: str | None
 ) -> uuid.UUID | None:
@@ -342,4 +572,6 @@ async def apply_request(
         return await _delete(db, req, actor_id, ip)
     if req.kind in (RequestKind.RELATION_CREATE, RequestKind.RELATION_DELETE):
         return await _relation(db, req, actor_id, ip)
+    if req.kind == RequestKind.PERSON_MERGE:
+        return await _merge(db, req, actor_id, ip)
     raise ApplyError(f"Loại đề xuất chưa hỗ trợ: {req.kind}")

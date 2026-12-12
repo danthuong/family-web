@@ -10,7 +10,7 @@ from app.cli import create_admin
 from app.db.session import SessionLocal
 from app.models import AuditLog, Notification, User
 from app.models.enums import UserStatus
-from tests.conftest import STRONG_PASSWORD, last_email, login, make_user
+from tests.conftest import STRONG_PASSWORD, enable_test_totp, last_email, login, make_user
 from tests.test_admin_users import new_client
 
 
@@ -18,6 +18,7 @@ from tests.test_admin_users import new_client
 async def admin() -> AsyncIterator[AsyncClient]:
     await create_admin("admin1@example.com", "Trưởng Họ Một", STRONG_PASSWORD)
     await create_admin("admin2@example.com", "Trưởng Họ Hai", STRONG_PASSWORD)
+    await enable_test_totp("admin1@example.com", "admin2@example.com")
     async with new_client() as c:
         assert await login(c, "admin1@example.com") == 200
         yield c

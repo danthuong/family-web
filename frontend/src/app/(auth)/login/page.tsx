@@ -16,6 +16,13 @@ function LoginForm() {
   const params = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [useRecovery, setUseRecovery] = useState(false);
+
+  function done(me: { is_member: boolean }) {
+    router.replace(me.is_member ? safeNext(params.get("next")) : "/pending");
+    router.refresh();
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,8 +37,68 @@ function LoginForm() {
       setError(errorMessage(error));
       return;
     }
-    router.replace(data.is_member ? safeNext(params.get("next")) : "/pending");
-    router.refresh();
+    if ("mfa_required" in data && data.mfa_required) {
+      setMfaToken(data.mfa_token);
+      return;
+    }
+    done(data as { is_member: boolean });
+  }
+
+  async function onCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!mfaToken) return;
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setError(null);
+    const { data, error } = await api.POST("/api/auth/login/mfa", {
+      body: { mfa_token: mfaToken, code: String(form.get("code")).trim() },
+    });
+    setPending(false);
+    if (!data) {
+      const msg = errorMessage(error);
+      setError(msg);
+      if (msg.includes("hết hạn")) setMfaToken(null);
+      return;
+    }
+    done(data);
+  }
+
+  if (mfaToken) {
+    return (
+      <Card title="Xác thực 2 lớp">
+        <form onSubmit={onCode} className="flex flex-col gap-5">
+          {error && <Alert kind="error">{error}</Alert>}
+          <p className="text-ink-soft">
+            {useRecovery
+              ? "Nhập một trong các mã khôi phục bạn đã lưu (dạng xxxxx-xxxxx). Mỗi mã chỉ dùng được một lần."
+              : "Mở ứng dụng xác thực (Google Authenticator, Microsoft Authenticator…) trên điện thoại và nhập mã 6 số."}
+          </p>
+          <Field
+            key={useRecovery ? "recovery" : "totp"}
+            label={useRecovery ? "Mã khôi phục" : "Mã 6 số"}
+            name="code"
+            autoComplete="one-time-code"
+            inputMode={useRecovery ? "text" : "numeric"}
+            pattern={useRecovery ? undefined : "[0-9 ]{6,7}"}
+            maxLength={useRecovery ? 20 : 7}
+            autoFocus
+            required
+            className="text-center text-2xl tracking-[0.4em]"
+          />
+          <Button type="submit" disabled={pending}>
+            {pending ? "Đang kiểm tra…" : "Xác nhận"}
+          </Button>
+        </form>
+        <div className="mt-6 flex flex-col gap-2 text-center text-sm">
+          <button type="button" className="text-son hover:underline" onClick={() => setUseRecovery(!useRecovery)}>
+            {useRecovery ? "Dùng mã 6 số trên điện thoại" : "Mất điện thoại? Dùng mã khôi phục"}
+          </button>
+          <button type="button" className="text-ink-soft hover:underline" onClick={() => setMfaToken(null)}>
+            ← Quay lại
+          </button>
+        </div>
+      </Card>
+    );
   }
 
   return (

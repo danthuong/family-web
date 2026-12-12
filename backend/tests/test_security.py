@@ -16,6 +16,8 @@ PUBLIC = {
     "/api/health",
     "/api/auth/register",
     "/api/auth/login",
+    "/api/auth/login/mfa",
+    "/api/auth/accept-invite",
     "/api/auth/verify-email",
     "/api/auth/forgot-password",
     "/api/auth/reset-password",
@@ -27,6 +29,10 @@ SESSION_ONLY = {
     "/api/auth/resend-verification",
     "/api/auth/claim",
     "/api/auth/change-password",
+    "/api/auth/totp/setup",
+    "/api/auth/totp/enable",
+    "/api/auth/totp/disable",
+    "/api/auth/totp/recovery-codes",
 }
 
 

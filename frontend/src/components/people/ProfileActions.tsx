@@ -161,3 +161,63 @@ export function LinkExisting({ person, isAdmin, excludeIds }: { person: PersonSu
     </div>
   );
 }
+
+/** Gộp hồ sơ trùng vào người này (hoặc ngược lại). */
+export function MergePerson({ person, isAdmin }: { person: PersonSummary; isAdmin: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [other, setOther] = useState<PersonSummary | null>(null);
+  const [keepThis, setKeepThis] = useState(true);
+  const [reason, setReason] = useState("");
+  const req = useSubmitRequest(isAdmin);
+  const { msg, done } = useDone(isAdmin);
+
+  if (msg) return <Alert kind="success">{msg}</Alert>;
+  if (!open)
+    return (
+      <button type="button" className="text-sm font-medium text-son hover:underline" onClick={() => setOpen(true)}>
+        Hồ sơ này bị trùng? Gộp hai hồ sơ…
+      </button>
+    );
+  const keep = keepThis ? person : other;
+  const remove = keepThis ? other : person;
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-line bg-paper p-4">
+      <PersonPicker label="Hồ sơ trùng với người này" value={other} onChange={(p) => { setOther(p); req.reset(); }} excludeIds={[person.id]} />
+      {other && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="font-medium">Giữ lại hồ sơ nào?</legend>
+          {[true, false].map((v) => {
+            const p = v ? person : other;
+            return (
+              <label key={String(v)} className="flex items-center gap-2">
+                <input type="radio" className="accent-son" checked={keepThis === v} onChange={() => { setKeepThis(v); req.reset(); }} />
+                {p.full_name} {p.birth_y ? `(sinh ${p.birth_y})` : ""} {p.generation ? `· đời ${p.generation}` : ""}
+              </label>
+            );
+          })}
+          <p className="text-sm text-ink-soft">
+            Quan hệ (cha mẹ, vợ chồng, con) và thông tin còn trống của hồ sơ kia sẽ được chuyển sang hồ sơ giữ lại. Ban quản trị
+            khôi phục lại được nếu gộp nhầm.
+          </p>
+        </fieldset>
+      )}
+      <TextArea label="Lý do *" value={reason} onChange={(e) => { setReason(e.target.value); req.reset(); }} maxLength={1000} placeholder="Ví dụ: cùng một người, nhập hai lần với tên có dấu và không dấu" />
+      {req.panel}
+      <div className="flex gap-2">
+        <Button
+          disabled={!keep || !remove || reason.trim().length < 3 || req.pending || (req.conflict !== null && !req.ready)}
+          onClick={async () => {
+            if (!keep || !remove) return;
+            const res = await req.submit("person_merge", { keep_id: keep.id, remove_id: remove.id, reason: reason.trim() });
+            if (res) done(res.status, `/people/${keep.id}`);
+          }}
+        >
+          {isAdmin ? "Gộp" : "Gửi đề xuất gộp"}
+        </Button>
+        <Button variant="ghost" onClick={() => setOpen(false)}>
+          Huỷ
+        </Button>
+      </div>
+    </div>
+  );
+}

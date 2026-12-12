@@ -26,6 +26,8 @@ SUBJECTS = {
     "new_account_pending": "Có tài khoản mới chờ duyệt",
     "new_request": "Có đề xuất mới chờ duyệt",
     "request_reviewed": "Đề xuất của bạn đã được xem xét",
+    "security_notice": "Thông báo bảo mật tài khoản",
+    "invite": "Lời mời tham gia trang gia phả dòng họ",
     "security_alert": "Cảnh báo bảo mật: tài khoản bị tự động khoá",
 }
 

@@ -34,6 +34,18 @@ export function describeNotification(n: Notification, isAdmin: boolean): { text:
       return { text: `${actor} đã từ chối tài khoản ${target}${note}.`, href: userHref };
     case "user.suspended":
       return { text: `${actor} đã khoá tài khoản ${target}${note}.`, href: userHref };
+    case "user.invited":
+      return { text: `${actor} đã mời ${target} (${s(d.target_email)}) tham gia.`, href: "/admin/users?filter=invited" };
+    case "user.person_linked":
+      return { text: `${actor} đã ${s(d.note) || "gắn hồ sơ"} cho tài khoản ${target}.`, href: userHref };
+    case "user.role_changed":
+      return target
+        ? { text: `${actor} đã ${s(d.note) || "đổi quyền"} của ${target}.`, href: userHref }
+        : { text: `${actor} đã ${d.role === "admin" ? "cấp cho bạn quyền quản trị" : "thu quyền quản trị của bạn"}.`, href: "/me" };
+    case "user.totp_reset":
+      return { text: `${actor} đã đặt lại xác thực 2 lớp cho ${target}.`, href: userHref };
+    case "person.restored":
+      return { text: `${actor} đã khôi phục hồ sơ ${target}.`, href: n.ref_id ? `/people/${n.ref_id}` : null };
     case "clan.updated":
       return { text: `${actor} đã cập nhật thông tin dòng họ.`, href: "/" };
     case "security.read_rate_exceeded":

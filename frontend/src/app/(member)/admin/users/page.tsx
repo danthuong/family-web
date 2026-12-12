@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { InviteForm } from "@/components/admin/InviteForm";
 import { UserActions } from "@/components/admin/UserActions";
+import { UserExtraActions } from "@/components/admin/UserExtraActions";
 import { serverApi } from "@/lib/api/server";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime } from "@/lib/format";
+import { requireAdmin } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Duyệt tài khoản" };
 
@@ -15,6 +18,7 @@ const TABS: { key: Filter; label: string }[] = [
   { key: "pending", label: "Chờ duyệt" },
   { key: "unverified", label: "Chưa xác thực email" },
   { key: "active", label: "Đang hoạt động" },
+  { key: "invited", label: "Đã mời" },
   { key: "suspended", label: "Đã khoá" },
   { key: "rejected", label: "Đã từ chối" },
 ];
@@ -25,6 +29,10 @@ const ACTION_LABELS: Record<string, string> = {
   "user.rejected": "đã từ chối",
   "user.suspended": "đã khoá",
   "user.admin_created_cli": "tạo admin từ máy chủ:",
+  "user.invited": "đã mời",
+  "user.person_linked": "đã gắn hồ sơ cho",
+  "user.role_changed": "đã đổi quyền của",
+  "user.totp_reset": "đã đặt lại 2FA cho",
 };
 
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
@@ -32,6 +40,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   const filter = (TABS.find((t) => t.key === params.filter)?.key ?? "pending") as Filter;
   const q = typeof params.q === "string" ? params.q : undefined;
 
+  const me = await requireAdmin();
   const api = await serverApi();
   const [{ data: counts }, { data: page }, { data: activity }] = await Promise.all([
     api.GET("/api/admin/users/counts"),
@@ -42,6 +51,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
       <section className="flex flex-col gap-4">
+        <InviteForm />
         <div className="flex flex-wrap gap-2">
           {TABS.map((t) => (
             <Link
@@ -69,7 +79,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
         {page && page.items.length > 0 ? (
           <ul className="flex flex-col gap-3">
             {page.items.map((u) => (
-              <UserCard key={u.id} user={u} />
+              <UserCard key={u.id} user={u} selfId={me.id} />
             ))}
           </ul>
         ) : (
@@ -100,7 +110,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   );
 }
 
-function UserCard({ user: u }: { user: AdminUser }) {
+function UserCard({ user: u, selfId }: { user: AdminUser; selfId: string }) {
   const actions =
     u.status === "pending"
       ? u.email_verified
@@ -124,7 +134,9 @@ function UserCard({ user: u }: { user: AdminUser }) {
           </p>
           <p className="break-all text-ink-soft">{u.email}</p>
         </div>
-        <p className="text-sm text-ink-soft">Đăng ký: {formatDateTime(u.created_at)}</p>
+        <p className="text-sm text-ink-soft">
+          {u.invited ? "Mời" : "Đăng ký"}: {formatDateTime(u.created_at)}
+        </p>
       </div>
       {u.claim_note ? (
         <p className="rounded-lg bg-paper px-4 py-3">
@@ -134,12 +146,17 @@ function UserCard({ user: u }: { user: AdminUser }) {
       ) : (
         u.status === "pending" && <p className="text-sm text-ink-soft">Chưa ghi thông tin tự giới thiệu.</p>
       )}
-      {!u.email_verified && <p className="text-sm text-son">Chưa xác thực email — chưa thể duyệt.</p>}
+      {u.invited ? (
+        <p className="text-sm text-ink-soft">Đã mời, chưa nhận lời mời.</p>
+      ) : (
+        !u.email_verified && <p className="text-sm text-son">Chưa xác thực email — chưa thể duyệt.</p>
+      )}
       {u.approved_by_name && (
         <p className="text-sm text-ink-soft">
-          Duyệt bởi {u.approved_by_name} lúc {formatDateTime(u.approved_at)}
+          {u.invited ? "Mời bởi" : "Duyệt bởi"} {u.approved_by_name} lúc {formatDateTime(u.approved_at)}
         </p>
       )}
+      {u.status === "active" && <UserExtraActions user={u} isSelf={u.id === selfId} />}
       {actions.length > 0 && (
         <UserActions
           userId={u.id}

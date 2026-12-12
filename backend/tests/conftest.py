@@ -1,5 +1,6 @@
 import asyncio
 import os
+import time
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -11,12 +12,14 @@ os.environ["ENV"] = "test"
 os.environ["DATABASE_URL"] = TEST_DB_URL
 
 import asyncpg  # noqa: E402
+import pyotp  # noqa: E402
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy import select, text, update  # noqa: E402
 
+from app.core.crypto import encrypt  # noqa: E402
 from app.db.base import Base, utcnow  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
@@ -24,6 +27,7 @@ from app.models import Job, User  # noqa: E402
 from app.models.enums import UserRole, UserStatus  # noqa: E402
 
 STRONG_PASSWORD = "cay-gia-pha-xanh-tot"
+TEST_TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -86,17 +90,51 @@ async def make_user(
     verified: bool = True,
     status: UserStatus = UserStatus.ACTIVE,
     role: UserRole = UserRole.MEMBER,
+    totp: bool | None = None,
 ) -> None:
+    """Tạo tài khoản. Admin mặc định đã bật 2FA (bắt buộc), dùng TEST_TOTP_SECRET."""
     await register(client, email)
+    with_totp = (role == UserRole.ADMIN) if totp is None else totp
     async with SessionLocal() as db:
         await db.execute(
             update(User)
             .where(User.email == email)
-            .values(email_verified_at=utcnow() if verified else None, status=status, role=role)
+            .values(
+                email_verified_at=utcnow() if verified else None,
+                status=status,
+                role=role,
+                totp_secret_enc=encrypt(TEST_TOTP_SECRET) if with_totp else None,
+                totp_enabled_at=utcnow() if with_totp else None,
+            )
         )
         await db.commit()
 
 
+async def enable_test_totp(*emails: str) -> None:
+    """Bật 2FA (secret cố định) cho tài khoản đã có, ví dụ admin tạo bằng CLI."""
+    async with SessionLocal() as db:
+        await db.execute(
+            update(User)
+            .where(User.email.in_(emails))
+            .values(totp_secret_enc=encrypt(TEST_TOTP_SECRET), totp_enabled_at=utcnow())
+        )
+        await db.commit()
+
+
+def totp_now(offset_steps: int = 0) -> str:
+    return pyotp.TOTP(TEST_TOTP_SECRET).at(time.time() + offset_steps * 30)
+
+
 async def login(client: AsyncClient, email: str, password: str = STRONG_PASSWORD) -> int:
+    """Đăng nhập; nếu cần mã 2FA thì tự nhập mã hiện tại."""
     res = await client.post("/api/auth/login", json={"email": email, "password": password})
+    if res.status_code == 200 and res.json().get("mfa_required"):
+        # Test đăng nhập nhiều lần trong cùng 30 giây → bỏ chặn "dùng lại mã" cho tiện.
+        async with SessionLocal() as db:
+            await db.execute(update(User).where(User.email == email).values(totp_last_step=None))
+            await db.commit()
+        res = await client.post(
+            "/api/auth/login/mfa",
+            json={"mfa_token": res.json()["mfa_token"], "code": totp_now()},
+        )
     return res.status_code

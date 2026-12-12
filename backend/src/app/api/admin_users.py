@@ -1,24 +1,32 @@
 """Quản trị tài khoản: duyệt, từ chối, khoá, mở lại. Router được gắn require_admin ở main.py."""
 
+import secrets
 import uuid
-from typing import Annotated
+from datetime import timedelta
+from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from sqlalchemy import Select, String, cast, func, or_, select
+from sqlalchemy import Select, String, cast, func, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app.api.deps import DB, Admin, client_ip
+from app.core.security import hash_password, new_token, verify_password
 from app.db.base import utcnow
-from app.models import AuditLog, User
-from app.models.enums import UserRole, UserStatus
+from app.models import AuditLog, AuthToken, Notification, Person, User
+from app.models.enums import TokenPurpose, UserRole, UserStatus
 from app.schemas.admin import (
     ActivityOut,
     AdminUserOut,
     AdminUserPage,
+    InviteIn,
+    LinkPersonIn,
+    ReauthIn,
+    RoleIn,
     UserActionIn,
     UserCounts,
     UserFilter,
 )
+from app.services import people, rate_limit, totp
 from app.services.audit import audit
 from app.services.jobs import enqueue_email
 from app.services.notify import notify_admins
@@ -33,6 +41,10 @@ USER_ACTIONS = (
     "user.rejected",
     "user.suspended",
     "user.admin_created_cli",
+    "user.invited",
+    "user.person_linked",
+    "user.role_changed",
+    "user.totp_reset",
 )
 
 Approver = aliased(User)
@@ -43,10 +55,14 @@ def _filter(stmt: Select, f: UserFilter) -> Select:
         return stmt.where(User.status == UserStatus.PENDING, User.email_verified_at.is_not(None))
     if f == UserFilter.UNVERIFIED:
         return stmt.where(User.status == UserStatus.PENDING, User.email_verified_at.is_(None))
+    if f == UserFilter.ACTIVE:
+        return stmt.where(User.status == UserStatus.ACTIVE, User.email_verified_at.is_not(None))
+    if f == UserFilter.INVITED:
+        return stmt.where(User.status == UserStatus.ACTIVE, User.email_verified_at.is_(None))
     return stmt.where(User.status == UserStatus(f.value))
 
 
-def _out(user: User, approver_name: str | None) -> AdminUserOut:
+def _out(user: User, approver_name: str | None, person_name: str | None = None) -> AdminUserOut:
     return AdminUserOut(
         id=user.id,
         email=user.email,
@@ -59,6 +75,18 @@ def _out(user: User, approver_name: str | None) -> AdminUserOut:
         approved_at=user.approved_at,
         approved_by_name=approver_name,
         last_login_at=user.last_login_at,
+        person_id=user.person_id,
+        person_name=person_name,
+        totp_enabled=user.totp_enabled_at is not None,
+        invited=user.status == UserStatus.ACTIVE and user.email_verified_at is None,
+    )
+
+
+async def _full_out(db: DB, user: User) -> AdminUserOut:
+    approver = await db.get(User, user.approved_by) if user.approved_by else None
+    person = await db.get(Person, user.person_id) if user.person_id else None
+    return _out(
+        user, approver.full_name if approver else None, person.full_name if person else None
     )
 
 
@@ -76,13 +104,14 @@ async def list_users(
         base = base.where(or_(User.email.ilike(term), User.full_name.ilike(term)))
     total = (await db.execute(select(func.count()).select_from(base.subquery()))).scalar_one()
     rows = await db.execute(
-        base.add_columns(Approver.full_name)
+        base.add_columns(Approver.full_name, Person.full_name)
         .outerjoin(Approver, Approver.id == User.approved_by)
+        .outerjoin(Person, Person.id == User.person_id)
         .order_by(User.created_at.desc())
         .limit(limit)
         .offset(offset)
     )
-    return AdminUserPage(items=[_out(u, name) for u, name in rows], total=total)
+    return AdminUserPage(items=[_out(u, a, p) for u, a, p in rows], total=total)
 
 
 @router.get("/counts")
@@ -164,8 +193,7 @@ async def _record(
         },
     )
     await db.commit()
-    approver = await db.get(User, user.approved_by) if user.approved_by else None
-    return _out(user, approver.full_name if approver else None)
+    return await _full_out(db, user)
 
 
 @router.post("/{user_id}/approve")
@@ -225,3 +253,238 @@ async def suspend(
     user.status = UserStatus.SUSPENDED
     await revoke_all(db, user.id)  # đăng xuất ngay trên mọi thiết bị
     return await _record(db, request, auth, user, "user.suspended", before, body.note)
+
+
+async def _reauth_admin(db: DB, auth: Admin, password: str) -> None:
+    await rate_limit.enforce(db, f"reauth:user:{auth.user.id}", limit=10, window_seconds=3600)
+    ok, _ = verify_password(password, auth.user.password_hash)
+    if not ok:
+        await db.commit()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Mật khẩu của bạn không đúng.")
+
+
+async def _log(
+    db: DB,
+    request: Request,
+    auth: Admin,
+    user: User,
+    action: str,
+    before: dict[str, Any],
+    after: dict[str, Any],
+    note: str | None = None,
+) -> None:
+    audit(
+        db,
+        action=action,
+        entity="user",
+        entity_id=user.id,
+        actor_id=auth.user.id,
+        before=before,
+        after=after,
+        ip=client_ip(request),
+    )
+    await notify_admins(
+        db,
+        type=action,
+        ref_type="user",
+        ref_id=user.id,
+        exclude_user_id=auth.user.id,
+        data={
+            "actor_name": auth.user.full_name,
+            "target_name": user.full_name,
+            "target_email": user.email,
+            "note": note,
+        },
+    )
+
+
+@router.post("/{user_id}/link-person")
+async def link_person(
+    user_id: uuid.UUID, body: LinkPersonIn, request: Request, auth: Admin, db: DB
+) -> AdminUserOut:
+    """Gắn tài khoản với đúng người trong cây (hoặc gỡ). Làm được cả với tài khoản của mình."""
+    user = await db.get(User, user_id, with_for_update=True)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Không tìm thấy tài khoản.")
+    before = {"person_id": str(user.person_id) if user.person_id else None}
+    person_name = None
+    if body.person_id is not None:
+        person = await people.get_person(db, body.person_id)
+        if person is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Không tìm thấy hồ sơ.")
+        other = (
+            await db.execute(select(User).where(User.person_id == person.id, User.id != user.id))
+        ).scalar_one_or_none()
+        if other is not None:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                detail=f"Hồ sơ này đã gắn với tài khoản {other.full_name} ({other.email}).",
+            )
+        person_name = person.full_name
+    user.person_id = body.person_id
+    await _log(
+        db,
+        request,
+        auth,
+        user,
+        "user.person_linked",
+        before,
+        {"person_id": str(body.person_id) if body.person_id else None},
+        note=f"gắn với hồ sơ {person_name}" if person_name else "gỡ liên kết hồ sơ",
+    )
+    await db.commit()
+    return await _full_out(db, user)
+
+
+@router.post("/{user_id}/role")
+async def change_role(
+    user_id: uuid.UUID, body: RoleIn, request: Request, auth: Admin, db: DB
+) -> AdminUserOut:
+    """Cấp / thu quyền admin. Phải nhập lại mật khẩu; không tự thao tác trên chính mình."""
+    user = await _load_target(db, user_id, auth)
+    await _reauth_admin(db, auth, body.password)
+    if user.role == body.role:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Tài khoản đã có vai trò này.")
+    if body.role == UserRole.ADMIN and not user.is_member:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Chỉ cấp quyền admin cho thành viên đang hoạt động."
+        )
+    if body.role != UserRole.ADMIN:
+        remaining = (
+            await db.execute(
+                select(func.count())
+                .select_from(User)
+                .where(
+                    User.role == UserRole.ADMIN,
+                    User.status == UserStatus.ACTIVE,
+                    User.id != user.id,
+                )
+            )
+        ).scalar_one()
+        if remaining == 0:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Phải còn ít nhất một admin.")
+    before = {"role": user.role.value}
+    user.role = body.role
+    if body.role == UserRole.ADMIN:
+        note = "cấp quyền quản trị"
+    else:
+        note = "thu quyền quản trị"
+        await revoke_all(db, user.id)  # buộc đăng nhập lại với quyền mới
+    await _log(
+        db, request, auth, user, "user.role_changed", before, {"role": body.role.value}, note
+    )
+    db.add(
+        Notification(
+            user_id=user.id,
+            type="user.role_changed",
+            ref_type="user",
+            ref_id=user.id,
+            data={"actor_name": auth.user.full_name, "role": body.role.value, "note": note},
+        )
+    )
+    await db.commit()
+    return await _full_out(db, user)
+
+
+@router.post("/{user_id}/reset-2fa")
+async def reset_2fa(
+    user_id: uuid.UUID, body: ReauthIn, request: Request, auth: Admin, db: DB
+) -> AdminUserOut:
+    """Cho người mất điện thoại: tắt 2FA để họ thiết lập lại. Đăng xuất họ khỏi mọi thiết bị."""
+    user = await _load_target(db, user_id, auth)
+    await _reauth_admin(db, auth, body.password)
+    if user.totp_enabled_at is None and not user.totp_secret_enc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Tài khoản chưa bật 2FA.")
+    totp.disable(user)
+    await revoke_all(db, user.id)
+    enqueue_email(
+        db,
+        user.email,
+        "security_notice",
+        full_name=user.full_name,
+        message=f"{auth.user.full_name} đã đặt lại xác thực 2 lớp cho tài khoản của bạn. "
+        "Lần đăng nhập tới, hãy thiết lập lại trong mục Tài khoản.",
+    )
+    await _log(db, request, auth, user, "user.totp_reset", {}, {}, "đặt lại 2FA")
+    await db.commit()
+    return await _full_out(db, user)
+
+
+INVITE_TTL = timedelta(days=7)
+
+
+async def _send_invite(db: DB, user: User, inviter: User) -> None:
+    await db.execute(
+        update(AuthToken)
+        .where(
+            AuthToken.user_id == user.id,
+            AuthToken.purpose == TokenPurpose.INVITE,
+            AuthToken.used_at.is_(None),
+        )
+        .values(used_at=utcnow())
+    )
+    raw, token_hash = new_token()
+    db.add(
+        AuthToken(
+            user_id=user.id,
+            purpose=TokenPurpose.INVITE,
+            token_hash=token_hash,
+            expires_at=utcnow() + INVITE_TTL,
+        )
+    )
+    enqueue_email(
+        db,
+        user.email,
+        "invite",
+        full_name=user.full_name,
+        inviter_name=inviter.full_name,
+        token=raw,
+    )
+
+
+@router.post("/invite", status_code=status.HTTP_201_CREATED)
+async def invite(body: InviteIn, request: Request, auth: Admin, db: DB) -> AdminUserOut:
+    """Mời một người trong họ: tài khoản được duyệt sẵn, họ chỉ cần đặt mật khẩu qua link email."""
+    await rate_limit.enforce(db, f"invite:admin:{auth.user.id}", limit=50, window_seconds=86400)
+    email = body.email.lower()
+    if (await db.execute(select(User).where(User.email == email))).scalar_one_or_none():
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Email này đã có tài khoản.")
+    if body.person_id is not None:
+        if await people.get_person(db, body.person_id) is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Không tìm thấy hồ sơ.")
+        taken = (
+            await db.execute(select(User.id).where(User.person_id == body.person_id))
+        ).scalar_one_or_none()
+        if taken:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, detail="Hồ sơ này đã gắn với tài khoản khác."
+            )
+    user = User(
+        email=email,
+        full_name=body.full_name.strip(),
+        # Mật khẩu ngẫu nhiên không ai biết → không đăng nhập được cho tới khi nhận lời mời.
+        password_hash=hash_password(secrets.token_urlsafe(32)),
+        status=UserStatus.ACTIVE,
+        approved_by=auth.user.id,
+        approved_at=utcnow(),
+        person_id=body.person_id,
+    )
+    db.add(user)
+    await db.flush()
+    await _send_invite(db, user, auth.user)
+    await _log(db, request, auth, user, "user.invited", {}, {"email": email}, "gửi lời mời")
+    await db.commit()
+    return await _full_out(db, user)
+
+
+@router.post("/{user_id}/resend-invite")
+async def resend_invite(user_id: uuid.UUID, auth: Admin, db: DB) -> AdminUserOut:
+    user = await _load_target(db, user_id, auth)
+    if not (user.status == UserStatus.ACTIVE and user.email_verified_at is None):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Tài khoản này không ở trạng thái chờ nhận lời mời."
+        )
+    await rate_limit.enforce(db, f"invite_resend:{user.id}", limit=5, window_seconds=86400)
+    await _send_invite(db, user, auth.user)
+    await db.commit()
+    return await _full_out(db, user)

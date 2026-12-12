@@ -14,6 +14,7 @@ from app.models.enums import RequestKind, RequestStatus, UserRole
 from app.schemas.person import (
     PersonCreatePayload,
     PersonDeletePayload,
+    PersonMergePayload,
     PersonUpdatePayload,
     RelationPayload,
 )
@@ -26,6 +27,7 @@ from app.services.notify import notify_admins
 PAYLOAD_MODELS = {
     RequestKind.PERSON_CREATE: PersonCreatePayload,
     RequestKind.PERSON_UPDATE: PersonUpdatePayload,
+    RequestKind.PERSON_MERGE: PersonMergePayload,
     RequestKind.PERSON_DELETE: PersonDeletePayload,
     RequestKind.RELATION_CREATE: RelationPayload,
     RequestKind.RELATION_DELETE: RelationPayload,
@@ -86,6 +88,8 @@ def target_of(kind: RequestKind, payload: dict[str, Any]) -> uuid.UUID | None:
     if kind in (RequestKind.RELATION_CREATE, RequestKind.RELATION_DELETE):
         rel = payload["relation"]
         return uuid.UUID(rel.get("child_id") or rel.get("partner_a_id"))
+    if kind == RequestKind.PERSON_MERGE:
+        return uuid.UUID(payload["keep_id"])
     return None
 
 
