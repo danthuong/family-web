@@ -1,0 +1,8 @@
+Chào {{ full_name }},
+
+Đề xuất {{ kind_label }}{% if target_name %} ({{ target_name }}){% endif %} của bạn đã được
+{{ actor_name }} {% if approved %}DUYỆT và cập nhật vào gia phả{% else %}TỪ CHỐI{% endif %}.
+{% if note %}
+Ghi chú của ban quản trị: {{ note }}
+{% endif %}
+Xem các đề xuất của bạn tại: {{ app_url }}/me/requests

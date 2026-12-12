@@ -4,16 +4,29 @@ import { LogoutButton } from "@/components/auth/LogoutButton";
 import { serverApi } from "@/lib/api/server";
 import { requireMember } from "@/lib/session";
 
-const LINKS = [{ href: "/", label: "Trang chủ" }];
+const LINKS = [
+  { href: "/", label: "Trang chủ" },
+  { href: "/tree", label: "Cây gia phả" },
+  { href: "/people", label: "Thành viên" },
+  { href: "/me/requests", label: "Đề xuất của tôi" },
+];
+
+function Count({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return <span className="ml-1.5 rounded-full bg-son px-2 py-0.5 text-xs font-semibold text-white">{n > 99 ? "99+" : n}</span>;
+}
 
 export default async function MemberLayout({ children }: { children: React.ReactNode }) {
   const me = await requireMember();
-  let pending = 0;
-  if (me.role === "admin") {
-    const api = await serverApi();
-    const { data } = await api.GET("/api/admin/users/counts");
-    pending = data?.pending ?? 0;
-  }
+  const api = await serverApi();
+  const isAdmin = me.role === "admin";
+  const [notif, users, reqs] = await Promise.all([
+    api.GET("/api/notifications", { params: { query: { limit: 1 } } }),
+    isAdmin ? api.GET("/api/admin/users/counts") : Promise.resolve(null),
+    isAdmin ? api.GET("/api/admin/requests/counts") : Promise.resolve(null),
+  ]);
+  const unread = notif.data?.unread ?? 0;
+  const adminPending = (users?.data?.pending ?? 0) + (reqs?.data?.pending ?? 0);
 
   return (
     <>
@@ -28,22 +41,20 @@ export default async function MemberLayout({ children }: { children: React.React
                 {l.label}
               </Link>
             ))}
-            {me.role === "admin" && (
-              <Link href="/admin/users" className="rounded-lg px-3 py-2 hover:bg-paper-dark">
+            <Link href="/notifications" className="rounded-lg px-3 py-2 hover:bg-paper-dark">
+              Thông báo
+              <Count n={unread} />
+            </Link>
+            {isAdmin && (
+              <Link href={(reqs?.data?.pending ?? 0) > 0 ? "/admin/requests" : "/admin/users"} className="rounded-lg px-3 py-2 hover:bg-paper-dark">
                 Quản trị
-                {pending > 0 && (
-                  <span className="ml-1.5 rounded-full bg-son px-2 py-0.5 text-xs font-semibold text-white">
-                    {pending}
-                  </span>
-                )}
+                <Count n={adminPending} />
               </Link>
             )}
             <Link href="/me" className="rounded-lg px-3 py-2 hover:bg-paper-dark">
               {me.full_name}
-              {me.role === "admin" && (
-                <span className="ml-2 rounded bg-bronze/20 px-1.5 py-0.5 text-xs font-semibold text-wood">
-                  Quản trị
-                </span>
+              {isAdmin && (
+                <span className="ml-2 rounded bg-bronze/20 px-1.5 py-0.5 text-xs font-semibold text-wood">Quản trị</span>
               )}
             </Link>
             <LogoutButton />

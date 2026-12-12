@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useId, useState } from "react";
+
+import { Avatar } from "@/components/people/Avatar";
+import { api } from "@/lib/api/client";
+import { lifespan, type PersonSummary } from "@/lib/person";
+
+/** Ô tìm & chọn một người đã có trong cây. */
+export function PersonPicker({
+  label,
+  value,
+  onChange,
+  excludeIds = [],
+  placeholder = "Gõ tên để tìm (không cần dấu)…",
+}: {
+  label: string;
+  value: PersonSummary | null;
+  onChange: (p: PersonSummary | null) => void;
+  excludeIds?: string[];
+  placeholder?: string;
+}) {
+  const id = useId();
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<PersonSummary[]>([]);
+
+  // So sánh theo nội dung: mảng mới mỗi lần render không được làm chạy lại tìm kiếm.
+  const excludeKey = excludeIds.join(",");
+  useEffect(() => {
+    const exclude = new Set(excludeKey.split(","));
+    const term = q.trim();
+    if (term.length < 2) return;
+    const t = setTimeout(async () => {
+      const { data } = await api.GET("/api/people", { params: { query: { q: term, limit: 8 } } });
+      setResults((data?.items ?? []).filter((p) => !exclude.has(p.id)));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, excludeKey]);
+
+  if (value) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <span className="font-medium">{label}</span>
+        <div className="flex items-center gap-3 rounded-lg border border-line bg-white px-3 py-2">
+          <Avatar url={value.avatar_url} name={value.full_name} gender={value.gender} size={36} />
+          <div className="flex-1">
+            <p className="font-medium">{value.full_name}</p>
+            <p className="text-sm text-ink-soft">
+              {lifespan(value)} {value.generation ? `· Đời ${value.generation}` : ""}
+            </p>
+          </div>
+          <button type="button" className="text-sm text-son hover:underline" onClick={() => onChange(null)}>
+            Đổi
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex flex-col gap-1.5">
+      <label htmlFor={id} className="font-medium">
+        {label}
+      </label>
+      <input
+        id={id}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={placeholder}
+        autoComplete="off"
+        className="w-full rounded-lg border border-line bg-white px-4 py-3"
+      />
+      {q.trim().length >= 2 && results.length > 0 && (
+        <ul className="absolute top-full z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-line bg-white shadow-lg">
+          {results.map((p) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-paper"
+                onClick={() => {
+                  onChange(p);
+                  setQ("");
+                  setResults([]);
+                }}
+              >
+                <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={32} />
+                <span>
+                  <span className="font-medium">{p.full_name}</span>
+                  <span className="ml-2 text-sm text-ink-soft">
+                    {lifespan(p)} {p.generation ? `· Đời ${p.generation}` : ""}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

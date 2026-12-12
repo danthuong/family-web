@@ -248,6 +248,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List People */
+        get: operations["list_people_api_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Person */
+        get: operations["get_person_api_people__person_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/relatives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Relatives */
+        get: operations["get_relatives_api_people__person_id__relatives_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tree
+         * @description Một "cửa sổ" của cây: vài đời quanh người gốc. Không bao giờ trả cả cây.
+         */
+        get: operations["tree_api_tree_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check
+         * @description Kiểm tra trùng/xung đột ngay khi đang điền form (chưa lưu gì).
+         */
+        post: operations["check_api_requests_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit */
+        post: operations["submit_api_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mine */
+        get: operations["mine_api_requests_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Request */
+        get: operations["get_request_api_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw */
+        post: operations["withdraw_api_requests__request_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users": {
         parameters: {
             query?: never;
@@ -353,10 +512,164 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Requests */
+        get: operations["list_requests_api_admin_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/requests/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts */
+        get: operations["counts_api_admin_requests_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail */
+        get: operations["detail_api_admin_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve */
+        post: operations["approve_api_admin_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/requests/{request_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject */
+        post: operations["reject_api_admin_requests__request_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/clan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Clan */
+        put: operations["update_clan_api_admin_clan_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity
+         * @description Nhật ký (chỉ đọc), phân trang theo id giảm dần.
+         *
+         *     Mặc định chỉ các thay đổi; `auth=true` để xem riêng đăng nhập/mật khẩu (nhiều, dễ lấn át).
+         */
+        get: operations["activity_api_admin_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityItem */
+        ActivityItem: {
+            /** Id */
+            id: number;
+            /** Action */
+            action: string;
+            /** Actor Name */
+            actor_name: string | null;
+            /** Entity */
+            entity: string;
+            /** Entity Id */
+            entity_id: string | null;
+            /** Request Id */
+            request_id: string | null;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after: {
+                [key: string]: unknown;
+            } | null;
+            /** Ip */
+            ip: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
         /** ActivityOut */
         ActivityOut: {
             /** Id */
@@ -376,6 +689,13 @@ export interface components {
              * Format: date-time
              */
             at: string;
+        };
+        /** ActivityPage */
+        ActivityPage: {
+            /** Items */
+            items: components["schemas"]["ActivityItem"][];
+            /** Next Before Id */
+            next_before_id: number | null;
         };
         /** AdminUserOut */
         AdminUserOut: {
@@ -413,6 +733,23 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** CandidateOut */
+        CandidateOut: {
+            /** Id */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Birth Y */
+            birth_y: number | null;
+            /** Death Y */
+            death_y: number | null;
+            /** Generation */
+            generation: number | null;
+            /** Score */
+            score: number;
+            /** Reasons */
+            reasons: string[];
+        };
         /** ChangePasswordIn */
         ChangePasswordIn: {
             /** Current Password */
@@ -420,10 +757,41 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** CheckIn */
+        CheckIn: {
+            kind: components["schemas"]["RequestKind"];
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
+        /** CheckOut */
+        CheckOut: {
+            /** Issues */
+            issues: components["schemas"]["IssueOut"][];
+            /** Candidates */
+            candidates: components["schemas"]["CandidateOut"][];
+        };
+        /** ChildOut */
+        ChildOut: {
+            person: components["schemas"]["PersonSummary"];
+            kind: components["schemas"]["ParentKind"];
+            /** Other Parent Id */
+            other_parent_id: string | null;
+        };
         /** ClaimIn */
         ClaimIn: {
             /** Claim Note */
             claim_note: string;
+        };
+        /** ClanIn */
+        ClanIn: {
+            /** Name */
+            name: string;
+            /** Intro Md */
+            intro_md?: string | null;
+            /** Ancestral Hall Address */
+            ancestral_hall_address?: string | null;
         };
         /** ClanOut */
         ClanOut: {
@@ -433,6 +801,53 @@ export interface components {
             intro_md: string | null;
             /** Ancestral Hall Address */
             ancestral_hall_address: string | null;
+            /** Founder Id */
+            founder_id: string | null;
+            /** Person Count */
+            person_count: number;
+            /** Living Count */
+            living_count: number;
+            /** Generation Count */
+            generation_count: number;
+        };
+        /** DescriptionOut */
+        DescriptionOut: {
+            /** Label */
+            label?: string | null;
+            /** Content */
+            content: string;
+        };
+        /** DiffRow */
+        DiffRow: {
+            /** Field */
+            field: string;
+            /** Base */
+            base?: unknown;
+            /** Current */
+            current?: unknown;
+            /** Proposed */
+            proposed?: unknown;
+            /** Changed Since */
+            changed_since: boolean;
+        };
+        /**
+         * EducationLevel
+         * @enum {string}
+         */
+        EducationLevel: "primary" | "lower_secondary" | "upper_secondary" | "vocational" | "college" | "bachelor" | "master" | "doctorate" | "other";
+        /** EducationOut */
+        EducationOut: {
+            level: components["schemas"]["EducationLevel"];
+            /** School */
+            school?: string | null;
+            /** Major */
+            major?: string | null;
+            /** From Y */
+            from_y?: number | null;
+            /** To Y */
+            to_y?: number | null;
+            /** Note */
+            note?: string | null;
         };
         /** EmailIn */
         EmailIn: {
@@ -442,10 +857,28 @@ export interface components {
              */
             email: string;
         };
+        /**
+         * Gender
+         * @enum {string}
+         */
+        Gender: "male" | "female" | "unknown";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** IssueOut */
+        IssueOut: {
+            /** Code */
+            code: string;
+            /** Severity */
+            severity: string;
+            /** Message */
+            message: string;
+            /** Person Ids */
+            person_ids: string[];
+            /** Key */
+            key: string;
         };
         /** LoginIn */
         LoginIn: {
@@ -512,6 +945,129 @@ export interface components {
             /** Unread */
             unread: number;
         };
+        /**
+         * ParentKind
+         * @enum {string}
+         */
+        ParentKind: "biological" | "adopted" | "step";
+        /** ParentOut */
+        ParentOut: {
+            person: components["schemas"]["PersonSummary"];
+            kind: components["schemas"]["ParentKind"];
+        };
+        /** PersonOut */
+        PersonOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Nickname */
+            nickname: string | null;
+            gender: components["schemas"]["Gender"];
+            /** Birth Y */
+            birth_y: number | null;
+            /** Death Y */
+            death_y: number | null;
+            /** Is Living */
+            is_living: boolean;
+            /** Generation */
+            generation: number | null;
+            /** In Clan */
+            in_clan: boolean;
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Taboo Name */
+            taboo_name: string | null;
+            /** Alt Names */
+            alt_names: string[];
+            /** Birth Order */
+            birth_order: number | null;
+            /** Birth M */
+            birth_m: number | null;
+            /** Birth D */
+            birth_d: number | null;
+            /** Birth Lunar */
+            birth_lunar: boolean;
+            /** Birth Approx */
+            birth_approx: boolean;
+            /** Death M */
+            death_m: number | null;
+            /** Death D */
+            death_d: number | null;
+            /** Death Lunar */
+            death_lunar: boolean;
+            /** Death Approx */
+            death_approx: boolean;
+            /** Memorial Lunar M */
+            memorial_lunar_m: number | null;
+            /** Memorial Lunar D */
+            memorial_lunar_d: number | null;
+            /** Birth Place */
+            birth_place: string | null;
+            /** Hometown */
+            hometown: string | null;
+            /** Residence */
+            residence: string | null;
+            /** Burial Place */
+            burial_place: string | null;
+            /** Occupation */
+            occupation: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Email */
+            email: string | null;
+            /** Address */
+            address: string | null;
+            /** Bio Md */
+            bio_md: string | null;
+            /** Avatar Media Id */
+            avatar_media_id: string | null;
+            /** Education */
+            education: components["schemas"]["EducationOut"][];
+            /** Descriptions */
+            descriptions: components["schemas"]["DescriptionOut"][];
+            /** Version */
+            version: number;
+            /** Descendant Count */
+            descendant_count: number;
+            /** Linked User Name */
+            linked_user_name?: string | null;
+        };
+        /** PersonPage */
+        PersonPage: {
+            /** Items */
+            items: components["schemas"]["PersonSummary"][];
+            /** Total */
+            total: number;
+        };
+        /** PersonSummary */
+        PersonSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Nickname */
+            nickname: string | null;
+            gender: components["schemas"]["Gender"];
+            /** Birth Y */
+            birth_y: number | null;
+            /** Death Y */
+            death_y: number | null;
+            /** Is Living */
+            is_living: boolean;
+            /** Generation */
+            generation: number | null;
+            /** In Clan */
+            in_clan: boolean;
+            /** Avatar Url */
+            avatar_url?: string | null;
+        };
         /** RegisterIn */
         RegisterIn: {
             /**
@@ -524,6 +1080,136 @@ export interface components {
             /** Full Name */
             full_name: string;
         };
+        /** RelatedPerson */
+        RelatedPerson: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Birth Y */
+            birth_y: number | null;
+            /** Death Y */
+            death_y: number | null;
+            /** Generation */
+            generation: number | null;
+        };
+        /** RelativesOut */
+        RelativesOut: {
+            /** Parents */
+            parents: components["schemas"]["ParentOut"][];
+            /** Spouses */
+            spouses: components["schemas"]["SpouseOut"][];
+            /** Children */
+            children: components["schemas"]["ChildOut"][];
+            /** Siblings */
+            siblings: components["schemas"]["PersonSummary"][];
+        };
+        /** RequestDetail */
+        RequestDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["RequestKind"];
+            status: components["schemas"]["RequestStatus"];
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Target Person Id */
+            target_person_id: string | null;
+            /** Target Name */
+            target_name: string | null;
+            /** Submitter Note */
+            submitter_note: string | null;
+            /** Submitted By Name */
+            submitted_by_name: string | null;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Reviewed By Name */
+            reviewed_by_name: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Review Note */
+            review_note: string | null;
+            /** Issue Count */
+            issue_count: number;
+            /** Warning Count */
+            warning_count: number;
+            /** Issues */
+            issues: components["schemas"]["IssueOut"][];
+            /** Candidates */
+            candidates: components["schemas"]["CandidateOut"][];
+            /** Diff */
+            diff: components["schemas"]["DiffRow"][];
+            /** Acknowledged Issues */
+            acknowledged_issues: string[];
+            /** Related Pending */
+            related_pending: string[];
+            /** Persons */
+            persons: components["schemas"]["RelatedPerson"][];
+        };
+        /**
+         * RequestKind
+         * @enum {string}
+         */
+        RequestKind: "person_create" | "person_update" | "person_delete" | "relation_create" | "relation_delete" | "media_upload" | "person_merge";
+        /** RequestOut */
+        RequestOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["RequestKind"];
+            status: components["schemas"]["RequestStatus"];
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Target Person Id */
+            target_person_id: string | null;
+            /** Target Name */
+            target_name: string | null;
+            /** Submitter Note */
+            submitter_note: string | null;
+            /** Submitted By Name */
+            submitted_by_name: string | null;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Reviewed By Name */
+            reviewed_by_name: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Review Note */
+            review_note: string | null;
+            /** Issue Count */
+            issue_count: number;
+            /** Warning Count */
+            warning_count: number;
+        };
+        /** RequestPage */
+        RequestPage: {
+            /** Items */
+            items: components["schemas"]["RequestOut"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * RequestStatus
+         * @enum {string}
+         */
+        RequestStatus: "pending" | "approved" | "rejected" | "withdrawn" | "superseded";
         /** ResetPasswordIn */
         ResetPasswordIn: {
             /** Token */
@@ -531,11 +1217,134 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** ReviewIn */
+        ReviewIn: {
+            /** Note */
+            note?: string | null;
+            /**
+             * Acknowledged
+             * @default []
+             */
+            acknowledged: string[];
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** SpouseOut */
+        SpouseOut: {
+            person: components["schemas"]["PersonSummary"];
+            /**
+             * Union Id
+             * Format: uuid
+             */
+            union_id: string;
+            /** Ordinal */
+            ordinal: number | null;
+            status: components["schemas"]["UnionStatus"];
+            /** Start Y */
+            start_y: number | null;
+            /** End Y */
+            end_y: number | null;
+        };
+        /** SubmitIn */
+        SubmitIn: {
+            kind: components["schemas"]["RequestKind"];
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Note */
+            note?: string | null;
+            /**
+             * Acknowledged
+             * @default []
+             */
+            acknowledged: string[];
+        };
         /** TokenIn */
         TokenIn: {
             /** Token */
             token: string;
         };
+        /** TreeEdge */
+        TreeEdge: {
+            /**
+             * Parent Id
+             * Format: uuid
+             */
+            parent_id: string;
+            /**
+             * Child Id
+             * Format: uuid
+             */
+            child_id: string;
+            kind: components["schemas"]["ParentKind"];
+        };
+        /** TreeNode */
+        TreeNode: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Nickname */
+            nickname: string | null;
+            gender: components["schemas"]["Gender"];
+            /** Birth Y */
+            birth_y: number | null;
+            /** Death Y */
+            death_y: number | null;
+            /** Is Living */
+            is_living: boolean;
+            /** Generation */
+            generation: number | null;
+            /** In Clan */
+            in_clan: boolean;
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Child Count */
+            child_count: number;
+        };
+        /** TreeOut */
+        TreeOut: {
+            /** Root Id */
+            root_id: string | null;
+            /** Persons */
+            persons: components["schemas"]["TreeNode"][];
+            /** Parent Child */
+            parent_child: components["schemas"]["TreeEdge"][];
+            /** Unions */
+            unions: components["schemas"]["TreeUnion"][];
+        };
+        /** TreeUnion */
+        TreeUnion: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Partner A Id
+             * Format: uuid
+             */
+            partner_a_id: string;
+            /**
+             * Partner B Id
+             * Format: uuid
+             */
+            partner_b_id: string;
+            /** Ordinal */
+            ordinal: number | null;
+            status: components["schemas"]["UnionStatus"];
+        };
+        /**
+         * UnionStatus
+         * @enum {string}
+         */
+        UnionStatus: "married" | "divorced" | "widowed";
         /** UserActionIn */
         UserActionIn: {
             /** Note */
@@ -977,6 +1786,296 @@ export interface operations {
             };
         };
     };
+    list_people_api_people_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                generation?: number | null;
+                in_clan?: boolean | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_person_api_people__person_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_relatives_api_people__person_id__relatives_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelativesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tree_api_tree_get: {
+        parameters: {
+            query?: {
+                root?: string | null;
+                direction?: "down" | "up";
+                depth?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_requests_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_api_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mine_api_requests_mine_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_request_api_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_api_requests__request_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_users_api_admin_users_get: {
         parameters: {
             query?: {
@@ -1154,6 +2253,230 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminUserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_requests_api_admin_requests_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["RequestStatus"];
+                kind?: components["schemas"]["RequestKind"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    counts_api_admin_requests_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+        };
+    };
+    detail_api_admin_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_api_admin_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_admin_requests__request_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_clan_api_admin_clan_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activity_api_admin_activity_get: {
+        parameters: {
+            query?: {
+                entity?: string | null;
+                before_id?: number | null;
+                auth?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
                 };
             };
             /** @description Validation Error */

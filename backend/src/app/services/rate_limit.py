@@ -17,11 +17,16 @@ _UPSERT = text(
 )
 
 
-async def hit(db: AsyncSession, key: str, *, limit: int, window_seconds: int) -> bool:
-    """Tăng bộ đếm; trả về False nếu đã vượt giới hạn. Commit ngay để luôn được ghi nhận."""
+async def count_hit(db: AsyncSession, key: str, *, window_seconds: int) -> int:
+    """Tăng bộ đếm và trả về số lần trong cửa sổ hiện tại. Commit ngay để luôn được ghi nhận."""
     count = (await db.execute(_UPSERT, {"key": key[:200], "window": window_seconds})).scalar_one()
     await db.commit()
-    return count <= limit
+    return int(count)
+
+
+async def hit(db: AsyncSession, key: str, *, limit: int, window_seconds: int) -> bool:
+    """Tăng bộ đếm; trả về False nếu đã vượt giới hạn."""
+    return await count_hit(db, key, window_seconds=window_seconds) <= limit
 
 
 async def enforce(db: AsyncSession, key: str, *, limit: int, window_seconds: int) -> None:

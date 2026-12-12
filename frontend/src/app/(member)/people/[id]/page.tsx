@@ -1,0 +1,222 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import ReactMarkdown from "react-markdown";
+
+import { Avatar } from "@/components/people/Avatar";
+import { PersonRow } from "@/components/people/PersonRow";
+import { DeletePerson, LinkExisting, RemoveRelation } from "@/components/people/ProfileActions";
+import { Badge } from "@/components/ui/Badge";
+import { serverApi } from "@/lib/api/server";
+import { EDUCATION_LABELS, GENDER_LABELS, lifespan, partialDate } from "@/lib/person";
+import { requireMember } from "@/lib/session";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function PersonPage({ params }: PageProps<"/people/[id]">) {
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+  const me = await requireMember();
+  const isAdmin = me.role === "admin";
+  const api = await serverApi();
+  const [{ data: p }, { data: rel }] = await Promise.all([
+    api.GET("/api/people/{person_id}", { params: { path: { person_id: id } } }),
+    api.GET("/api/people/{person_id}/relatives", { params: { path: { person_id: id } } }),
+  ]);
+  if (!p || !rel) notFound();
+
+  const birth = partialDate(p.birth_d, p.birth_m, p.birth_y, p.birth_lunar, p.birth_approx);
+  const death = partialDate(p.death_d, p.death_m, p.death_y, p.death_lunar, p.death_approx);
+  const memorial = p.memorial_lunar_m ? `${p.memorial_lunar_d ? `${p.memorial_lunar_d}/` : ""}${p.memorial_lunar_m} âm lịch` : null;
+  const facts: [string, string | null | undefined][] = [
+    ["Giới tính", GENDER_LABELS[p.gender]],
+    ["Đời thứ", p.generation ? String(p.generation) : null],
+    ["Con thứ", p.birth_order ? String(p.birth_order) : null],
+    ["Tên húy", p.taboo_name],
+    ["Tên khác", p.alt_names.join(", ") || null],
+    [p.birth_m ? "Ngày sinh" : "Năm sinh", birth],
+    ["Nơi sinh", p.birth_place],
+    [p.death_m ? "Ngày mất" : "Năm mất", death],
+    ["Ngày giỗ", memorial],
+    ["Nơi an táng", p.burial_place],
+    ["Quê quán", p.hometown],
+    ["Nơi ở", p.residence],
+    ["Nghề nghiệp", p.occupation],
+    ["Điện thoại", p.phone],
+    ["Email", p.email],
+    ["Địa chỉ", p.address],
+  ];
+  const relatedIds = [
+    ...rel.parents.map((x) => x.person.id),
+    ...rel.spouses.map((x) => x.person.id),
+    ...rel.children.map((x) => x.person.id),
+  ];
+  const spouseName = Object.fromEntries(rel.spouses.map((s) => [s.person.id, s.person.full_name]));
+  const verb = isAdmin ? "Thêm" : "Đề xuất thêm";
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="flex flex-col gap-5 rounded-2xl border border-line bg-white p-6 sm:flex-row sm:items-center">
+        <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={112} />
+        <div className="flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-serif text-3xl font-semibold text-son">{p.full_name}</h1>
+            {!p.in_clan && <Badge>Dâu/rể</Badge>}
+            {!p.is_living && <Badge tone="bronze">Đã mất</Badge>}
+          </div>
+          {p.nickname && <p className="text-lg text-ink-soft">Thường gọi: {p.nickname}</p>}
+          <p className="mt-1 text-ink-soft">
+            {[p.generation ? `Đời thứ ${p.generation}` : null, lifespan(p) || null, p.descendant_count ? `${p.descendant_count} hậu duệ` : null]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {p.linked_user_name && <p className="mt-1 text-sm text-ink-soft">Tài khoản: {p.linked_user_name}</p>}
+        </div>
+        <div className="flex flex-col gap-2 sm:items-end">
+          <Link href={`/people/${p.id}/edit`} className="rounded-lg bg-son px-5 py-3 text-center font-semibold text-white hover:bg-son-dark">
+            {isAdmin ? "Sửa thông tin" : "Đề xuất sửa"}
+          </Link>
+          <Link href={`/tree?root=${p.id}`} className="rounded-lg border border-line px-5 py-3 text-center font-semibold hover:bg-paper-dark">
+            Xem trên cây
+          </Link>
+        </div>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+        <div className="flex flex-col gap-6">
+          <Section title="Thông tin">
+            <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              {facts
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-sm text-ink-soft">{k}</dt>
+                    <dd className="font-medium break-words">{v}</dd>
+                  </div>
+                ))}
+            </dl>
+          </Section>
+
+          {p.education.length > 0 && (
+            <Section title="Học vấn">
+              <ul className="flex flex-col gap-3">
+                {p.education.map((e, i) => (
+                  <li key={i} className="border-l-2 border-bronze pl-3">
+                    <p className="font-semibold">
+                      {EDUCATION_LABELS[e.level]}
+                      {e.school ? ` — ${e.school}` : ""}
+                    </p>
+                    <p className="text-sm text-ink-soft">
+                      {[e.major, e.from_y || e.to_y ? `${e.from_y ?? "?"}–${e.to_y ?? "nay"}` : null, e.note].filter(Boolean).join(" · ")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          {p.descriptions.length > 0 && (
+            <Section title="Mô tả">
+              <ul className="flex flex-col gap-2">
+                {p.descriptions.map((d, i) => (
+                  <li key={i}>
+                    {d.label && <span className="font-semibold">{d.label}: </span>}
+                    <span className="whitespace-pre-line">{d.content}</span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          {p.bio_md && (
+            <Section title="Tiểu sử">
+              <div className="prose-giapha">
+                <ReactMarkdown skipHtml>{p.bio_md}</ReactMarkdown>
+              </div>
+            </Section>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-6">
+          <Section title="Cha mẹ">
+            {rel.parents.map((x) => (
+              <Rel key={x.person.id}>
+                <PersonRow p={x.person} extra={x.kind !== "biological" ? <Badge>{x.kind === "adopted" ? "Nuôi" : "Kế"}</Badge> : null} />
+                <RemoveRelation isAdmin={isAdmin} label={`Gỡ quan hệ cha/mẹ–con giữa ${x.person.full_name} và ${p.full_name}?`} relation={{ type: "parent_child", parent_id: x.person.id, child_id: p.id }} />
+              </Rel>
+            ))}
+            {rel.parents.length < 2 && <AddLink href={`/people/new?type=parent_of&person=${p.id}`}>{verb} cha/mẹ</AddLink>}
+          </Section>
+
+          <Section title="Vợ/chồng">
+            {rel.spouses.map((x) => (
+              <Rel key={x.union_id}>
+                <PersonRow
+                  p={x.person}
+                  extra={
+                    <>
+                      {x.ordinal && rel.spouses.length > 1 ? <Badge>Thứ {x.ordinal}</Badge> : null}
+                      {x.status !== "married" ? <Badge>{x.status === "divorced" ? "Đã ly hôn" : x.status === "widowed" ? "Goá" : x.status}</Badge> : null}
+                    </>
+                  }
+                />
+                <RemoveRelation isAdmin={isAdmin} label={`Gỡ quan hệ vợ chồng giữa ${p.full_name} và ${x.person.full_name}?`} relation={{ type: "union", partner_a_id: p.id, partner_b_id: x.person.id }} />
+              </Rel>
+            ))}
+            <AddLink href={`/people/new?type=spouse_of&person=${p.id}`}>{verb} vợ/chồng</AddLink>
+          </Section>
+
+          <Section title={`Con (${rel.children.length})`}>
+            {rel.children.map((x) => (
+              <Rel key={x.person.id}>
+                <PersonRow
+                  p={x.person}
+                  extra={
+                    x.other_parent_id && rel.spouses.length > 1 ? (
+                      <span className="hidden text-xs text-ink-soft sm:inline">với {spouseName[x.other_parent_id] ?? "?"}</span>
+                    ) : null
+                  }
+                />
+                <RemoveRelation isAdmin={isAdmin} label={`Gỡ ${x.person.full_name} khỏi danh sách con của ${p.full_name}?`} relation={{ type: "parent_child", parent_id: p.id, child_id: x.person.id }} />
+              </Rel>
+            ))}
+            <AddLink href={`/people/new?type=child_of&person=${p.id}`}>{verb} con</AddLink>
+          </Section>
+
+          {rel.siblings.length > 0 && (
+            <Section title="Anh chị em">
+              {rel.siblings.map((s) => (
+                <PersonRow key={s.id} p={s} />
+              ))}
+            </Section>
+          )}
+
+          <div className="flex flex-col gap-3">
+            <LinkExisting person={p} isAdmin={isAdmin} excludeIds={relatedIds} />
+            <DeletePerson person={p} isAdmin={isAdmin} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-5">
+      <h2 className="font-serif text-xl font-semibold text-son">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Rel({ children }: { children: React.ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-2 [&>a]:flex-1">{children}</div>;
+}
+
+function AddLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="rounded-lg border border-dashed border-line px-4 py-2 text-center font-medium text-son hover:border-son">
+      + {children}
+    </Link>
+  );
+}

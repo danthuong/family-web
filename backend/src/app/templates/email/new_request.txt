@@ -1,0 +1,5 @@
+Chào {{ admin_name }},
+
+{{ actor_name }} vừa gửi đề xuất {{ kind_label }}{% if target_name %}: {{ target_name }}{% endif %}.
+
+Xem và duyệt tại: {{ app_url }}/admin/requests/{{ request_id }}

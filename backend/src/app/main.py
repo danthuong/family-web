@@ -1,6 +1,15 @@
 from fastapi import APIRouter, Depends, FastAPI
 
-from app.api import admin_users, auth, clan, notifications
+from app.api import (
+    admin_misc,
+    admin_requests,
+    admin_users,
+    auth,
+    clan,
+    notifications,
+    people,
+    requests,
+)
 from app.api.deps import require_admin, require_member
 from app.core.config import get_settings
 from app.core.middleware import BodySizeLimitMiddleware, CSRFMiddleware, SecurityHeadersMiddleware
@@ -35,8 +44,12 @@ def create_app() -> FastAPI:
     member = APIRouter(dependencies=[Depends(require_member)])
     member.include_router(clan.router)
     member.include_router(notifications.router)
+    member.include_router(people.router)
+    member.include_router(requests.router)
     admin = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
     admin.include_router(admin_users.router)
+    admin.include_router(admin_requests.router)
+    admin.include_router(admin_misc.router)
 
     api.include_router(member)
     api.include_router(admin)

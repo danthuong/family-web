@@ -37,20 +37,37 @@ def _calls(dependant) -> set:  # type: ignore[no-untyped-def]
     return found
 
 
+def effective_routes() -> list[tuple[str, set[str], object]]:
+    """Mọi endpoint thật (FastAPI mới lồng router con trong _IncludedRouter)."""
+    out = []
+    for route in app.routes:
+        if isinstance(route, APIRoute):
+            out.append((route.path, route.methods, route.dependant))
+        elif hasattr(route, "effective_route_contexts"):
+            for ctx in route.effective_route_contexts():
+                out.append((ctx.path, set(ctx.methods or ()), ctx.dependant))
+    return out
+
+
 def test_route_protection() -> None:
     """Mọi endpoint ngoài danh sách cho phép đều phải yêu cầu member (hoặc admin)."""
-    for route in app.routes:
-        if not isinstance(route, APIRoute):
+    routes = effective_routes()
+    paths = {path for path, _, _ in routes}
+    # Chống test "pass rỗng": phải thấy đủ các endpoint quan trọng.
+    assert len(routes) >= 30, f"chỉ thấy {len(routes)} route"
+    assert {"/api/clan", "/api/tree", "/api/admin/users", "/api/requests"} <= paths
+    assert PUBLIC <= paths and SESSION_ONLY <= paths
+
+    for path, _, dependant in routes:
+        calls = _calls(dependant)
+        if path in PUBLIC:
             continue
-        calls = _calls(route.dependant)
-        if route.path in PUBLIC:
+        if path in SESSION_ONLY:
+            assert require_session in calls, path
             continue
-        if route.path in SESSION_ONLY:
-            assert require_session in calls, route.path
-            continue
-        assert require_member in calls, f"{route.path} chưa được bảo vệ"
-        if route.path.startswith("/api/admin"):
-            assert require_admin in calls, route.path
+        assert require_member in calls, f"{path} chưa được bảo vệ"
+        if path.startswith("/api/admin"):
+            assert require_admin in calls, f"{path} thiếu quyền admin"
 
 
 async def test_unauthenticated_gets_401(client: AsyncClient) -> None:

@@ -1,0 +1,6 @@
+Chào {{ admin_name }},
+
+CẢNH BÁO BẢO MẬT: tài khoản {{ target_name }} ({{ target_email }}) đã tải dữ liệu bất thường
+({{ count }} lượt trong 10 phút) và đã bị TỰ ĐỘNG KHOÁ để chống cào dữ liệu.
+
+Nếu đây là nhầm lẫn, bạn có thể mở lại tài khoản tại: {{ app_url }}/admin/users?filter=suspended
