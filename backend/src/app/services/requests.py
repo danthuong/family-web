@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.base import utcnow
 from app.models import ChangeRequest, Notification, Person, User
 from app.models.enums import RequestKind, RequestStatus, UserRole
+from app.schemas.media import MediaUploadPayload
 from app.schemas.person import (
     PersonCreatePayload,
     PersonDeletePayload,
@@ -20,6 +21,7 @@ from app.schemas.person import (
 )
 from app.schemas.post import PostCreatePayload
 from app.services import integrity, people
+from app.services import media as media_svc
 from app.services.apply import ApplyError, apply_request
 from app.services.audit import audit
 from app.services.jobs import enqueue_email
@@ -27,6 +29,7 @@ from app.services.notify import notify_admins
 
 PAYLOAD_MODELS = {
     RequestKind.POST_CREATE: PostCreatePayload,
+    RequestKind.MEDIA_UPLOAD: MediaUploadPayload,
     RequestKind.PERSON_CREATE: PersonCreatePayload,
     RequestKind.PERSON_UPDATE: PersonUpdatePayload,
     RequestKind.PERSON_MERGE: PersonMergePayload,
@@ -94,6 +97,9 @@ def target_of(kind: RequestKind, payload: dict[str, Any]) -> uuid.UUID | None:
         return uuid.UUID(rel.get("child_id") or rel.get("partner_a_id"))
     if kind == RequestKind.PERSON_MERGE:
         return uuid.UUID(payload["keep_id"])
+    if kind == RequestKind.MEDIA_UPLOAD:
+        pid = payload.get("avatar_for") or next(iter(payload.get("person_ids") or []), None)
+        return uuid.UUID(pid) if pid else None
     return None
 
 
@@ -115,11 +121,19 @@ async def _apply_and_close(
     req.review_note = note
 
 
+def media_label(payload: dict[str, Any]) -> str:
+    n = len(payload.get("items", []))
+    first = (payload.get("items") or [{}])[0].get("caption")
+    return first if n == 1 and first else f"{n} ảnh/tài liệu"
+
+
 async def _target_name(db: AsyncSession, req: ChangeRequest) -> str | None:
     if req.kind == RequestKind.PERSON_CREATE:
         return req.payload.get("person", {}).get("full_name")
     if req.kind == RequestKind.POST_CREATE:
         return req.payload.get("title")
+    if req.kind == RequestKind.MEDIA_UPLOAD:
+        return media_label(req.payload)
     if req.target_person_id:
         p = await db.get(Person, req.target_person_id)
         return p.full_name if p else None
@@ -137,6 +151,9 @@ async def submit(
     ip: str | None,
 ) -> ChangeRequest:
     data = normalize_payload(kind, payload)
+    media_ids = media_svc.ids_in_payload(kind.value, data)
+    if media_ids:
+        media_svc.ensure_owned(await media_svc.load_many(db, media_ids), media_ids, user)
     result = await integrity.check(db, kind, data)
     if result.errors:
         raise _issues_problem(result, "Đề xuất có lỗi cần sửa trước khi gửi.")
@@ -225,6 +242,12 @@ async def approve(
     if payload_override is not None:
         new_payload = normalize_payload(req.kind, payload_override)
         if new_payload != req.payload:
+            # File admin bỏ ra khỏi đề xuất thì loại luôn.
+            kept = set(media_svc.ids_in_payload(req.kind.value, new_payload))
+            dropped = [
+                m for m in media_svc.ids_in_payload(req.kind.value, req.payload) if m not in kept
+            ]
+            await media_svc.discard(db, dropped)
             audit(
                 db,
                 action="request.edited_by_admin",
@@ -268,6 +291,7 @@ async def reject(
     if req.status != RequestStatus.PENDING:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Đề xuất không còn ở trạng thái chờ.")
     req.status = RequestStatus.REJECTED
+    await media_svc.discard(db, media_svc.ids_in_payload(req.kind.value, req.payload))
     req.reviewed_by = admin.id
     req.reviewed_at = utcnow()
     req.review_note = note
@@ -328,6 +352,7 @@ async def withdraw(db: AsyncSession, *, req: ChangeRequest, user: User) -> Chang
     if req.status != RequestStatus.PENDING:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Chỉ rút được đề xuất đang chờ duyệt.")
     req.status = RequestStatus.WITHDRAWN
+    await media_svc.discard(db, media_svc.ids_in_payload(req.kind.value, req.payload))
     audit(
         db,
         action="request.withdrawn",

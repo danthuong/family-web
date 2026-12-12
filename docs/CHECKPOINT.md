@@ -1,4 +1,4 @@
-# Checkpoint — 2026-12-13
+# Checkpoint — 2026-12-13 (cập nhật sau giai đoạn 4)
 
 ## Đã xong
 - Giai đoạn 0: nền tảng, đăng nhập, bảo mật, duyệt tài khoản (8b90136).
@@ -11,12 +11,15 @@
 - Backend: 59 test pass. Đã thử trên trình duyệt (Playwright, DB `giapha_e2e`) cả giai đoạn 3,
   giao diện sáng/tối/mobile và luồng đề xuất → duyệt bản tin.
 
-## Đang làm — giai đoạn 4 (ảnh/tài liệu)
-- Đã có `services/storage.py` (R2 hoặc thư mục local `.media-dev` khi dev) — chưa nối vào API (0b71cc8).
-- Còn: router dev-media, `services/media.py` (Pillow: mã hoá lại, bỏ EXIF, thumbnail; kiểm PDF),
-  API upload-url/finalize/list/detail, `/api/media/{id}/thumb|file` (302, cache private 300s),
-  request kind `media_upload`/`media_update` (+ migration), duyệt/từ chối, worker dọn file chờ,
-  avatar_url; frontend: thư viện ảnh, tải lên, album trong hồ sơ, ảnh bìa bản tin (cover_media_id).
+## Giai đoạn 4 — ảnh & tài liệu (xong)
+- Tải lên: xin URL ký → trình duyệt PUT thẳng vào R2 (dev/test: kho local `/api/dev-media`, ký HMAC)
+  → `finalize`: Pillow mã hoá lại WebP (bỏ EXIF/GPS), thumbnail 480px; PDF kiểm tra và chặn JS/file nhúng.
+- Xem: `/api/media/{id}/thumb|file` kiểm quyền rồi 302 tới URL ký ngắn hạn. PENDING chỉ người tải + admin xem.
+- Đề xuất `media_upload` (chú thích, người trong ảnh, năm, ảnh đại diện), bản tin có ảnh bìa + đính kèm
+  (`post_media`), đặt ảnh đại diện qua `person_update`. Cảnh báo ảnh trùng (băm nội dung gốc).
+- Admin sửa/gỡ ảnh. Worker dọn file tải dở / bị từ chối / bỏ quên.
+- Trang: /media (thư viện), /media/new, /media/[id], album trong hồ sơ, bản tin có ảnh.
+- Cần làm ở Cloudflare: CORS cho bucket (PUT, GET từ domain web) — xem tin nhắn hướng dẫn.
 
 ## Sau đó — giai đoạn 5
 - Lịch âm & ngày giỗ, cách xưng hô, xuất ảnh cây, backup, Dockerfile + cloudflared,

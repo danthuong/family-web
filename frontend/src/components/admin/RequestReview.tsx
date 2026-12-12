@@ -21,8 +21,10 @@ function editableFields(r: RequestDetail): { path: "person" | "changes" | null; 
   if (r.kind === "person_update") return { path: "changes", data: (payload.changes ?? {}) as P };
   if (r.kind === "post_create") {
     // Bản tin: sửa trực tiếp các trường ở gốc payload (trừ loại tin).
-    const { category: _category, ...rest } = payload;
+    const { category: _category, cover_media_id: _cover, media_ids: _media, ...rest } = payload;
     void _category;
+    void _cover;
+    void _media;
     return { path: null, data: { title: "", excerpt: null, event_place: null, body_md: "", ...rest } };
   }
   return null;
@@ -117,7 +119,7 @@ export function RequestReview({ r }: { r: RequestDetail }) {
           {editing && (
             <div className="grid gap-3 rounded-xl border border-line bg-paper p-4 sm:grid-cols-2">
               {Object.entries(editable.data)
-                .filter(([, v]) => v === null || typeof v === "string" || typeof v === "number")
+                .filter(([k, v]) => k !== "avatar_media_id" && (v === null || typeof v === "string" || typeof v === "number"))
                 .map(([k, v]) => (
                   <label key={k} className={`flex flex-col gap-1 ${LONG_TEXT.has(k) ? "sm:col-span-2" : ""}`}>
                     <span className="text-sm font-medium">{(r.kind === "post_create" ? POST_LABELS[k] : FIELD_LABELS[k]) ?? k}</span>

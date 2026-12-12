@@ -1,5 +1,6 @@
 import asyncio
 import os
+import tempfile
 import time
 from collections.abc import AsyncIterator
 from typing import Any
@@ -10,6 +11,12 @@ TEST_DB_URL = os.environ.get(
 )
 os.environ["ENV"] = "test"
 os.environ["DATABASE_URL"] = TEST_DB_URL
+# Test không bao giờ chạm R2 thật: dùng kho file local trong thư mục tạm.
+for _k in ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"):
+    os.environ[_k] = ""
+os.environ["LOCAL_MEDIA_DIR"] = os.path.join(
+    tempfile.gettempdir(), f"giapha-test-media-{os.getpid()}"
+)
 
 import asyncpg  # noqa: E402
 import pyotp  # noqa: E402

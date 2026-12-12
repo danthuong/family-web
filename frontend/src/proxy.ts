@@ -5,8 +5,11 @@ import { SESSION_COOKIES } from "@/lib/constants";
 // Trang không cần đăng nhập.
 const PUBLIC_PATHS = ["/login", "/register", "/verify-email", "/forgot-password", "/reset-password", "/accept-invite"];
 
-function buildCsp(nonce: string): string {
+function buildCsp(nonce: string, host: string): string {
   const isDev = process.env.NODE_ENV === "development";
+  // Bản build chạy thử trên máy (http://localhost) không có HTTPS: nếu bật upgrade-insecure-requests,
+  // trình duyệt đổi link ảnh sau chuyển hướng sang https và ảnh không tải được.
+  const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
@@ -20,7 +23,7 @@ function buildCsp(nonce: string): string {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    ...(isDev ? [] : ["upgrade-insecure-requests"]),
+    ...(isDev || isLocal ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
 }
 
@@ -41,7 +44,7 @@ export function proxy(request: NextRequest) {
   }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const csp = buildCsp(nonce);
+  const csp = buildCsp(nonce, request.nextUrl.host);
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);

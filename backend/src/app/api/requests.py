@@ -93,9 +93,10 @@ async def build_detail(db: DB, req: ChangeRequest) -> RequestDetail:
 
     ids: set[str] = {i for x in issue_dicts for i in x.get("person_ids", [])}
     ids |= {c.id for c in cand}
-    for key in ("person_id", "keep_id", "remove_id"):
+    for key in ("person_id", "keep_id", "remove_id", "avatar_for"):
         if req.payload.get(key):
             ids.add(req.payload[key])
+    ids |= {x for x in req.payload.get("person_ids") or [] if isinstance(x, str)}
     rel = req.payload.get("relation") or {}
     ids |= {v for k, v in rel.items() if k.endswith("_id") and isinstance(v, str)}
     valid_ids = []

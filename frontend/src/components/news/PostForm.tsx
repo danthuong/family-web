@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import ReactMarkdown from "react-markdown";
 
+import { MediaUploader, type Attached } from "@/components/media/MediaUploader";
+import { useSubmitRequest } from "@/components/requests/useSubmitRequest";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Field, TextArea } from "@/components/ui/Field";
@@ -40,7 +42,11 @@ export function PostForm({ isAdmin, post }: { isAdmin: boolean; post?: PostOut }
     event_place: post?.event_place ?? "",
     pinned: post?.pinned ?? false,
   });
-  const [note, setNote] = useState("");
+  const [cover, setCover] = useState<Attached[]>(post?.cover ? [{ media: post.cover, caption: "" }] : []);
+  const [files, setFiles] = useState<Attached[]>((post?.media ?? []).map((media) => ({ media, caption: "" })));
+  const [uploading, setUploading] = useState(0);
+  const busy = (b: boolean) => setUploading((n) => n + (b ? 1 : -1));
+  const proposal = useSubmitRequest(false);
   const [notify, setNotify] = useState(true);
   const [preview, setPreview] = useState(false);
   const [pending, setPending] = useState(false);
@@ -56,6 +62,8 @@ export function PostForm({ isAdmin, post }: { isAdmin: boolean; post?: PostOut }
       body_md: v.body_md,
       event_date: v.event_date || null,
       event_place: v.event_place.trim() || null,
+      cover_media_id: cover[0]?.media.id ?? null,
+      media_ids: files.map((a) => a.media.id),
     };
   }
 
@@ -63,12 +71,9 @@ export function PostForm({ isAdmin, post }: { isAdmin: boolean; post?: PostOut }
     setPending(true);
     setError(null);
     if (!isAdmin) {
-      const { data, error } = await api.POST("/api/requests", {
-        body: { kind: "post_create", payload: payload(), note: note.trim() || null, acknowledged: [] },
-      });
+      const created = await proposal.submit("post_create", payload());
       setPending(false);
-      if (!data) return setError(errorMessage(error));
-      router.push(`/requests/${data.id}`);
+      if (created) router.push(`/requests/${created.id}`);
       return;
     }
     const body = { ...payload(), pinned: v.pinned, publish, notify };
@@ -109,6 +114,15 @@ export function PostForm({ isAdmin, post }: { isAdmin: boolean; post?: PostOut }
       <Field label="Địa điểm" value={v.event_place} onChange={(e) => set("event_place", e.target.value)} maxLength={300} placeholder="Ví dụ: Nhà thờ họ, thôn Đông" />
       <TextArea label="Tóm tắt" hint="Một hai câu hiện ở danh sách bản tin." value={v.excerpt} onChange={(e) => set("excerpt", e.target.value)} maxLength={600} />
 
+      <MediaUploader
+        label="Ảnh bìa"
+        hint="Ảnh ngang hiện ở đầu bản tin và trên trang chủ (không bắt buộc)."
+        value={cover}
+        onChange={setCover}
+        multiple={false}
+        onBusyChange={busy}
+      />
+
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <span className="font-medium">Nội dung</span>
@@ -142,6 +156,15 @@ export function PostForm({ isAdmin, post }: { isAdmin: boolean; post?: PostOut }
         )}
       </div>
 
+      <MediaUploader
+        label="Ảnh & tài liệu đính kèm"
+        hint="Ảnh buổi lễ, danh sách công đức (PDF)… hiện ở cuối bản tin."
+        value={files}
+        onChange={setFiles}
+        allowDocuments
+        onBusyChange={busy}
+      />
+
       {isAdmin ? (
         <div className="flex flex-col gap-3 rounded-2xl bg-paper-dark p-5">
           <label className="flex items-center gap-3">
@@ -156,15 +179,20 @@ export function PostForm({ isAdmin, post }: { isAdmin: boolean; post?: PostOut }
           )}
         </div>
       ) : (
-        <TextArea label="Ghi chú cho ban quản trị (tuỳ chọn)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
+        <>
+          {!proposal.conflict && (
+            <TextArea label="Ghi chú cho ban quản trị (tuỳ chọn)" value={proposal.note} onChange={(e) => proposal.setNote(e.target.value)} maxLength={2000} />
+          )}
+          {proposal.panel}
+        </>
       )}
 
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={pending || v.title.trim().length < 3}>
-          {pending ? "Đang lưu…" : !isAdmin ? "Gửi đề xuất" : firstPublish ? "Đăng ngay" : "Lưu thay đổi"}
+        <Button type="submit" disabled={pending || uploading > 0 || v.title.trim().length < 3 || (!isAdmin && !!proposal.conflict && !proposal.ready)}>
+          {uploading > 0 ? "Đang tải ảnh…" : pending ? "Đang lưu…" : !isAdmin ? "Gửi đề xuất" : firstPublish ? "Đăng ngay" : "Lưu thay đổi"}
         </Button>
         {isAdmin && (
-          <Button type="button" variant="secondary" disabled={pending || v.title.trim().length < 3} onClick={() => submit(false)}>
+          <Button type="button" variant="secondary" disabled={pending || uploading > 0 || v.title.trim().length < 3} onClick={() => submit(false)}>
             {firstPublish ? "Lưu nháp" : "Gỡ xuống thành nháp"}
           </Button>
         )}

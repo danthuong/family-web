@@ -9,12 +9,13 @@ import asyncio
 import logging
 from datetime import timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import Text, and_, cast, delete, exists, or_, select
 
 from app.db.base import utcnow
 from app.db.session import SessionLocal
-from app.models import AuthToken, Job, RateLimitBucket, UserSession
-from app.services import email
+from app.models import AuthToken, ChangeRequest, Job, Media, RateLimitBucket, UserSession
+from app.models.enums import MediaStatus, RequestStatus
+from app.services import email, storage
 
 log = logging.getLogger("worker")
 
@@ -73,6 +74,40 @@ async def cleanup() -> None:
             delete(Job).where(Job.done_at.is_not(None), Job.done_at < now - timedelta(days=30))
         )
         await db.commit()
+    await cleanup_media()
+
+
+async def cleanup_media(limit: int = 500) -> int:
+    """Xoá file: tải lên dở (>1 ngày), bị từ chối/gỡ (tạo >7 ngày),
+    chưa được dùng vào đề xuất nào (>30 ngày)."""
+    now = utcnow()
+    async with SessionLocal() as db:
+        stale = or_(
+            and_(
+                Media.status == MediaStatus.QUARANTINE, Media.created_at < now - timedelta(days=1)
+            ),
+            and_(Media.status == MediaStatus.REJECTED, Media.created_at < now - timedelta(days=7)),
+            and_(
+                Media.status == MediaStatus.PENDING,
+                Media.created_at < now - timedelta(days=30),
+                ~exists().where(
+                    ChangeRequest.status == RequestStatus.PENDING,
+                    ChangeRequest.payload.cast(Text).contains(cast(Media.id, Text)),
+                ),
+            ),
+        )
+        rows = list((await db.execute(select(Media).where(stale).limit(limit))).scalars())
+        for m in rows:
+            try:
+                await storage.delete(m.r2_key, m.thumb_key)
+            except Exception:  # noqa: BLE001 — để lần sau thử lại
+                log.exception("delete media %s failed", m.id)
+                continue
+            await db.delete(m)
+        await db.commit()
+        if rows:
+            log.info("cleaned %d media", len(rows))
+        return len(rows)
 
 
 async def main() -> None:

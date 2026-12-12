@@ -8,6 +8,7 @@ from app.models.content import (
     MediaPerson,
     Notification,
     Post,
+    PostMedia,
 )
 from app.models.person import (
     Branch,
@@ -35,6 +36,7 @@ __all__ = [
     "PersonDescription",
     "PersonEducation",
     "Post",
+    "PostMedia",
     "RateLimitBucket",
     "Union",
     "User",

@@ -15,6 +15,7 @@ from app.db.base import utcnow
 from app.models import Post
 from app.models.enums import PostCategory
 from app.schemas.post import PostIn, PostOut, PostPage
+from app.services import media as media_svc
 from app.services import posts
 from app.services.audit import audit
 
@@ -47,7 +48,9 @@ async def _page(
         else (Post.pinned.desc(), Post.published_at.desc().nulls_first(), Post.created_at.desc())
     )
     rows = (await db.execute(stmt.order_by(*order).limit(limit).offset(offset))).all()
-    return PostPage(items=[posts.summary(p, a) for p, a, _ in rows], total=total)
+    items = [posts.summary(p, a) for p, a, _ in rows]
+    await posts.attach_covers(db, items, [p for p, _, _ in rows])
+    return PostPage(items=items, total=total)
 
 
 @router.get("")
@@ -69,7 +72,7 @@ async def get_post(post_id: uuid.UUID, db: DB) -> PostOut:
     row = await posts.get_post(db, post_id, include_drafts=False)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
-    return posts.full(*row)
+    return await posts.full(db, *row)
 
 
 # ---------- Admin ----------
@@ -90,20 +93,33 @@ async def admin_get_post(post_id: uuid.UUID, db: DB) -> PostOut:
     row = await posts.get_post(db, post_id, include_drafts=True)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
-    return posts.full(*row)
+    return await posts.full(db, *row)
 
 
-def _fill(post: Post, body: PostIn) -> None:
+async def _fill(db: DB, post: Post, body: PostIn) -> None:
     for f in ("title", "category", "excerpt", "body_md", "event_date", "event_place", "pinned"):
         setattr(post, f, getattr(body, f))
+    # Admin gắn ảnh trực tiếp → ảnh được duyệt luôn.
+    ids = [*([body.cover_media_id] if body.cover_media_id else []), *body.media_ids]
+    found = await media_svc.load_many(db, ids)
+    if media_svc.usable_issues(found, ids):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Có ảnh/tài liệu không còn hoặc chưa tải lên xong.",
+        )
+    if body.cover_media_id and media_svc.kind_of(found[body.cover_media_id]) != "image":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Ảnh bìa phải là ảnh.")
+    media_svc.approve(found.values())
+    post.cover_media_id = body.cover_media_id
+    await db.flush()
+    await media_svc.set_post_media(db, post.id, body.media_ids)
 
 
 @admin_router.post("", status_code=status.HTTP_201_CREATED)
 async def create_post(body: PostIn, request: Request, auth: Admin, db: DB) -> PostOut:
     post = Post(author_id=auth.user.id, approved_by=auth.user.id)
-    _fill(post, body)
     db.add(post)
-    await db.flush()
+    await _fill(db, post, body)
     if body.publish:
         await posts.publish(db, post, actor=auth.user, notify=body.notify)
     audit(
@@ -127,7 +143,7 @@ async def update_post(
     if post is None or post.deleted_at is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
     before = posts.snapshot(post)
-    _fill(post, body)
+    await _fill(db, post, body)
     first_publish = body.publish and post.published_at is None
     if first_publish:
         await posts.publish(db, post, actor=auth.user, notify=body.notify)

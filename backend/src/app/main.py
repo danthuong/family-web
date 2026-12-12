@@ -6,6 +6,8 @@ from app.api import (
     admin_users,
     auth,
     clan,
+    dev_media,
+    media,
     notifications,
     people,
     posts,
@@ -29,7 +31,11 @@ def create_app() -> FastAPI:
 
     # Thứ tự: middleware thêm sau chạy trước.
     app.add_middleware(CSRFMiddleware, settings=settings)
-    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        max_bytes=settings.max_body_bytes,
+        overrides={"/api/dev-media/": settings.media_max_upload_bytes + 1024},
+    )
     app.add_middleware(SecurityHeadersMiddleware, settings=settings)
 
     api = APIRouter(prefix="/api")
@@ -40,10 +46,13 @@ def create_app() -> FastAPI:
 
     # Công khai / chỉ cần đăng nhập: chỉ nhóm xác thực.
     api.include_router(auth.router)
+    # Kho file local khi dev (URL ký HMAC; tắt hẳn ở production).
+    api.include_router(dev_media.router)
 
     # MẶC ĐỊNH TỪ CHỐI: mọi router dữ liệu phải nằm dưới một trong hai nhóm này.
     member = APIRouter(dependencies=[Depends(require_member)])
     member.include_router(clan.router)
+    member.include_router(media.router)
     member.include_router(notifications.router)
     member.include_router(people.router)
     member.include_router(posts.router)
@@ -53,6 +62,7 @@ def create_app() -> FastAPI:
     admin.include_router(admin_requests.router)
     admin.include_router(admin_misc.router)
     admin.include_router(posts.admin_router)
+    admin.include_router(media.admin_router)
 
     api.include_router(member)
     api.include_router(admin)

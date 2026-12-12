@@ -68,7 +68,7 @@ export function PersonPicker({
         onChange={(e) => setQ(e.target.value)}
         placeholder={placeholder}
         autoComplete="off"
-        className="w-full rounded-lg border border-line bg-surface px-4 py-3"
+        className="w-full rounded-xl border border-line bg-surface px-4 py-3 text-base focus:border-ink-soft focus:ring-4 focus:ring-bronze/20 focus:outline-none"
       />
       {q.trim().length >= 2 && results.length > 0 && (
         <ul className="absolute top-full z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-line bg-surface shadow-lg">

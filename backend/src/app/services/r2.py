@@ -35,6 +35,16 @@ def _bucket() -> str:
     return get_settings().r2_bucket
 
 
+def content_disposition(name: str) -> str:
+    """attachment + tên file UTF-8 (RFC 6266/5987), có bản ASCII dự phòng."""
+    import unicodedata
+    from urllib.parse import quote
+
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    ascii_name = "".join(c for c in ascii_name if c.isalnum() or c in " ._-").strip() or "tep"
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name, safe='')}"
+
+
 def presign_put(key: str, content_type: str, size: int) -> str:
     """URL upload: ký kèm Content-Type và Content-Length → không đổi được loại/dung lượng file."""
     return _client().generate_presigned_url(
@@ -52,7 +62,7 @@ def presign_put(key: str, content_type: str, size: int) -> str:
 def presign_get(key: str, *, download_name: str | None = None) -> str:
     params: dict[str, Any] = {"Bucket": _bucket(), "Key": key}
     if download_name:
-        params["ResponseContentDisposition"] = f'attachment; filename="{download_name}"'
+        params["ResponseContentDisposition"] = content_disposition(download_name)
     return _client().generate_presigned_url("get_object", Params=params, ExpiresIn=GET_TTL)
 
 

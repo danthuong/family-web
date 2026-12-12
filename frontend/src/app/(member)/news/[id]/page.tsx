@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 
 import { DeletePostButton } from "@/components/news/DeletePostButton";
 import { IconCalendar, IconPin } from "@/components/site/Icons";
+import { MediaGallery } from "@/components/media/MediaGallery";
 import { ImageSlot } from "@/components/site/ImageSlot";
 import { serverApi } from "@/lib/api/server";
 import { categoryLabel, formatEventDate, formatLongDate } from "@/lib/posts";
@@ -72,6 +73,15 @@ export default async function PostPage({ params }: PageProps<"/news/[id]">) {
         <div className="prose-giapha mt-10 text-lg sm:text-xl">
           <ReactMarkdown skipHtml>{post.body_md}</ReactMarkdown>
         </div>
+      )}
+
+      {post.media.length > 0 && (
+        <section className="mt-12" aria-labelledby="attachments">
+          <h2 id="attachments" className="mb-4 text-xl font-extrabold tracking-tight">
+            Ảnh & tài liệu đính kèm
+          </h2>
+          <MediaGallery items={post.media} />
+        </section>
       )}
 
       <footer className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6 text-ink-soft">

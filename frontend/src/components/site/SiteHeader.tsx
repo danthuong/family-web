@@ -14,6 +14,7 @@ const LINKS = [
   { href: "/tree", label: "Cây gia phả" },
   { href: "/people", label: "Thành viên" },
   { href: "/news", label: "Bản tin" },
+  { href: "/media", label: "Thư viện" },
 ];
 
 function isActive(pathname: string, href: string) {

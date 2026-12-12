@@ -10,6 +10,10 @@ export function NewsCard({ post }: { post: PostSummary }) {
       href={`/news/${post.id}`}
       className="group hover:shadow-soft flex flex-col rounded-[2rem] border border-line bg-surface p-7 transition sm:p-8"
     >
+      {post.cover_thumb_url && (
+        // eslint-disable-next-line @next/next/no-img-element -- ảnh qua URL ký ngắn hạn
+        <img src={post.cover_thumb_url} alt="" loading="lazy" className="-mx-2 -mt-2 mb-6 aspect-[16/9] rounded-2xl object-cover sm:-mx-3 sm:-mt-3" />
+      )}
       <div className="flex items-start justify-between gap-4">
         <span className="rounded-full bg-paper-dark px-3 py-1 text-sm font-semibold">{categoryLabel(post.category)}</span>
         <span className="text-sm text-ink-soft">{formatLongDate(post.published_at)}</span>

@@ -17,7 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.text import normalize_name
 from app.models import ChangeRequest, ParentChild, Person, Union
-from app.models.enums import Gender, ParentKind, RequestKind, RequestStatus
+from app.models.enums import Gender, MediaStatus, ParentKind, RequestKind, RequestStatus
+from app.schemas.media import MediaUploadPayload
 from app.schemas.person import (
     EDITABLE_FIELDS,
     ParentChildRel,
@@ -452,7 +453,53 @@ async def check(
         return await _check_relation(db, kind, RelationPayload.model_validate(payload))
     if kind == RequestKind.PERSON_MERGE:
         return await _check_merge(db, PersonMergePayload.model_validate(payload))
+    if kind in (RequestKind.MEDIA_UPLOAD, RequestKind.POST_CREATE):
+        return await _check_media(db, kind, payload)
     return CheckResult([], [])
+
+
+async def _check_media(db: AsyncSession, kind: RequestKind, payload: dict[str, Any]) -> CheckResult:
+    """Ảnh/tài liệu còn dùng được không, người được gắn còn không, ảnh có trùng thư viện không."""
+    from app.services import media as media_svc
+
+    ids = media_svc.ids_in_payload(kind.value, payload)
+    found = await media_svc.load_many(db, ids)
+    issues = [
+        Issue(i["code"], "error", i["message"], i["refs"])
+        for i in media_svc.usable_issues(found, ids)
+    ]
+    if kind == RequestKind.MEDIA_UPLOAD:
+        p = MediaUploadPayload.model_validate(payload)
+        person_ids = list(dict.fromkeys([*p.person_ids, *([p.avatar_for] if p.avatar_for else [])]))
+        alive = set(
+            (
+                await db.execute(
+                    select(Person.id).where(Person.id.in_(person_ids), Person.deleted_at.is_(None))
+                )
+            ).scalars()
+        )
+        issues += [_missing(pid) for pid in person_ids if pid not in alive]
+        if p.avatar_for and found.get(p.items[0].media_id) is not None:
+            if media_svc.kind_of(found[p.items[0].media_id]) != "image":
+                issues.append(
+                    Issue("avatar_not_image", "error", "Ảnh đại diện phải là ảnh, không phải PDF.")
+                )
+    if kind == RequestKind.POST_CREATE and payload.get("cover_media_id"):
+        cover = found.get(uuid.UUID(payload["cover_media_id"]))
+        if cover is not None and media_svc.kind_of(cover) != "image":
+            issues.append(Issue("cover_not_image", "error", "Ảnh bìa phải là ảnh, không phải PDF."))
+    for new, old in await media_svc.duplicates_of(
+        db, [m for m in found.values() if m.status != MediaStatus.APPROVED]
+    ):
+        issues.append(
+            Issue(
+                "media_duplicate",
+                "warning",
+                f'File "{new.filename or "không tên"}" giống hệt một file đã có trong thư viện.',
+                [str(new.id), str(old.id)],
+            )
+        )
+    return CheckResult(issues, [])
 
 
 async def _check_create(
@@ -598,6 +645,15 @@ async def _check_update(
     )
     issues += [i for i in _plausibility(facts, parents, spouses) if i.code != "generation_mismatch"]
     issues += await _sibling_order(db, facts, person.id)
+    if changes.get("avatar_media_id"):
+        from app.services import media as media_svc
+
+        mid = uuid.UUID(changes["avatar_media_id"])
+        found = await media_svc.load_many(db, [mid])
+        bad = media_svc.usable_issues(found, [mid])
+        issues += [Issue(i["code"], "error", i["message"], i["refs"]) for i in bad]
+        if not bad and media_svc.kind_of(found[mid]) != "image":
+            issues.append(Issue("avatar_not_image", "error", "Ảnh đại diện phải là ảnh."))
     if "gender" in changes and changes["gender"] != person.gender.value:
         issues.append(
             Issue(

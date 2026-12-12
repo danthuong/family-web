@@ -4,6 +4,7 @@ import ReactMarkdown from "react-markdown";
 
 import { Avatar } from "@/components/people/Avatar";
 import { PersonRow } from "@/components/people/PersonRow";
+import { MediaGallery } from "@/components/media/MediaGallery";
 import { DeletePerson, LinkExisting, MergePerson, RemoveRelation } from "@/components/people/ProfileActions";
 import { Badge } from "@/components/ui/Badge";
 import { serverApi } from "@/lib/api/server";
@@ -18,9 +19,10 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
   const me = await requireMember();
   const isAdmin = me.role === "admin";
   const api = await serverApi();
-  const [{ data: p }, { data: rel }] = await Promise.all([
+  const [{ data: p }, { data: rel }, { data: album }] = await Promise.all([
     api.GET("/api/people/{person_id}", { params: { path: { person_id: id } } }),
     api.GET("/api/people/{person_id}/relatives", { params: { path: { person_id: id } } }),
+    api.GET("/api/media", { params: { query: { person_id: id, limit: 12 } } }),
   ]);
   if (!p || !rel) notFound();
 
@@ -134,6 +136,22 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
               </div>
             </Section>
           )}
+
+          <Section title={`Ảnh & tư liệu${album?.total ? ` (${album.total})` : ""}`}>
+            {album && album.items.length > 0 ? (
+              <MediaGallery items={album.items} />
+            ) : (
+              <p className="text-ink-soft">Chưa có ảnh nào của {p.full_name}.</p>
+            )}
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              <AddLink href={`/media/new?person=${p.id}`}>{isAdmin ? "Thêm ảnh" : "Gửi ảnh"}</AddLink>
+              {album && album.total > album.items.length && (
+                <Link href={`/media?person=${p.id}`} className="text-sm font-semibold text-son hover:underline">
+                  Xem tất cả {album.total} ảnh →
+                </Link>
+              )}
+            </div>
+          </Section>
         </div>
 
         <div className="flex flex-col gap-6">

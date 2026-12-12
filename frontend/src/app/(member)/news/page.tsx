@@ -3,7 +3,15 @@ import Link from "next/link";
 
 import { IconArrowRight, IconCalendar, IconPin } from "@/components/site/Icons";
 import { serverApi } from "@/lib/api/server";
-import { CATEGORIES, categoryLabel, formatEventDate, formatLongDate, isCategory, timelineDate, type PostSummary } from "@/lib/posts";
+import {
+  CATEGORIES,
+  categoryLabel,
+  formatEventDate,
+  formatLongDate,
+  isCategory,
+  timelineDate,
+  type PostSummary,
+} from "@/lib/posts";
 import { getMe } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Bản tin" };
@@ -16,7 +24,9 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
   const api = await serverApi();
   const [me, { data }] = await Promise.all([
     getMe(),
-    api.GET("/api/posts", { params: { query: { category, limit: PAGE, offset: (page - 1) * PAGE } } }),
+    api.GET("/api/posts", {
+      params: { query: { category, limit: PAGE, offset: (page - 1) * PAGE } },
+    }),
   ]);
   const isAdmin = me?.role === "admin";
   const items = data?.items ?? [];
@@ -34,10 +44,17 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
     <div className="flex flex-col gap-12 pt-6">
       <header className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h1 className="text-6xl font-extrabold tracking-[-0.045em] sm:text-7xl">Bản tin</h1>
-          <p className="mt-4 max-w-md text-2xl leading-snug text-ink-soft">Thông báo, sự kiện, tin vui tin buồn trong dòng họ.</p>
+          <h1 className="text-6xl font-extrabold tracking-[-0.045em] sm:text-7xl">
+            Bản tin
+          </h1>
+          <p className="mt-4 max-w-md text-2xl leading-snug text-ink-soft">
+            Thông báo, sự kiện, tin vui tin buồn trong dòng họ.
+          </p>
         </div>
-        <Link href="/news/new" className="rounded-full bg-son px-6 py-3 text-lg font-semibold text-on-son hover:bg-son-dark">
+        <Link
+          href="/news/new"
+          className="rounded-full bg-son px-6 py-3 text-lg font-semibold text-on-son hover:bg-son-dark"
+        >
           {isAdmin ? "Đăng bản tin" : "Gửi bản tin"}
         </Link>
       </header>
@@ -47,7 +64,11 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
           Tất cả
         </Chip>
         {CATEGORIES.map((c) => (
-          <Chip key={c.value} href={href({ category: c.value })} active={category === c.value}>
+          <Chip
+            key={c.value}
+            href={href({ category: c.value })}
+            active={category === c.value}
+          >
             {c.label}
           </Chip>
         ))}
@@ -55,9 +76,14 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
 
       {items.length === 0 ? (
         <div className="rounded-[2rem] border border-dashed border-line bg-paper-dark p-12 text-center">
-          <p className="text-2xl font-extrabold tracking-tight">Chưa có bản tin nào{category ? ` mục “${categoryLabel(category)}”` : ""}.</p>
+          <p className="text-2xl font-extrabold tracking-tight">
+            Chưa có bản tin nào
+            {category ? ` mục “${categoryLabel(category)}”` : ""}.
+          </p>
           <p className="mt-2 text-ink-soft">
-            {isAdmin ? "Bản tin admin đăng sẽ hiện ngay cho mọi người." : "Bạn có thể gửi bản tin; ban quản trị sẽ duyệt trước khi đăng."}
+            {isAdmin
+              ? "Bản tin admin đăng sẽ hiện ngay cho mọi người."
+              : "Bạn có thể gửi bản tin; ban quản trị sẽ duyệt trước khi đăng."}
           </p>
         </div>
       ) : (
@@ -65,14 +91,20 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
           {featured && <Featured post={featured} />}
           {rest.length > 0 && (
             <ol className="relative flex flex-col gap-5 sm:pl-36">
-              <span aria-hidden className="absolute top-2 bottom-2 left-[7.6rem] hidden w-px bg-line sm:block" />
+              <span
+                aria-hidden
+                className="absolute top-2 bottom-2 left-[7.6rem] hidden w-px bg-line sm:block"
+              />
               {rest.map((p) => p && <TimelineItem key={p.id} post={p} />)}
             </ol>
           )}
           {total > PAGE && (
             <div className="flex items-center justify-center gap-3">
               {page > 1 && (
-                <Link href={href({ category, page: page - 1 })} className="rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark">
+                <Link
+                  href={href({ category, page: page - 1 })}
+                  className="rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark"
+                >
                   ← Mới hơn
                 </Link>
               )}
@@ -80,7 +112,10 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
                 Trang {page}/{Math.ceil(total / PAGE)}
               </span>
               {page * PAGE < total && (
-                <Link href={href({ category, page: page + 1 })} className="rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark">
+                <Link
+                  href={href({ category, page: page + 1 })}
+                  className="rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark"
+                >
                   Cũ hơn →
                 </Link>
               )}
@@ -92,7 +127,15 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
   );
 }
 
-function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+function Chip({
+  href,
+  active,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <Link
       href={href}
@@ -106,25 +149,51 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
 
 function Featured({ post }: { post: PostSummary }) {
   return (
-    <article className="rounded-[2rem] bg-paper-dark p-8 sm:p-12">
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="rounded-full bg-son px-3 py-1 font-bold text-on-son">{post.pinned ? "Ghim" : "Mới nhất"}</span>
-        <span className="font-semibold">{categoryLabel(post.category)}</span>
-        <span className="text-ink-soft">{formatLongDate(post.published_at)}</span>
+    <article
+      className={`rounded-[2rem] bg-paper-dark p-8 sm:p-12 ${post.cover_url ? "grid items-center gap-10 lg:grid-cols-[1fr_24rem]" : ""}`}
+    >
+      <div>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="rounded-full bg-son px-3 py-1 font-bold text-on-son">
+            {post.pinned ? "Ghim" : "Mới nhất"}
+          </span>
+          <span className="font-semibold">{categoryLabel(post.category)}</span>
+          <span className="text-ink-soft">
+            {formatLongDate(post.published_at)}
+          </span>
+        </div>
+        <h2 className="mt-5 max-w-3xl text-4xl leading-[1.08] font-extrabold tracking-[-0.035em] sm:text-5xl">
+          <Link
+            href={`/news/${post.id}`}
+            className="hover:underline hover:decoration-4 hover:underline-offset-8"
+          >
+            {post.title}
+          </Link>
+        </h2>
+        {post.excerpt && (
+          <p className="mt-5 max-w-2xl text-xl leading-relaxed text-ink-soft">
+            {post.excerpt}
+          </p>
+        )}
+        <EventLine post={post} />
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+          <Link
+            href={`/news/${post.id}`}
+            className="flex items-center gap-2 rounded-full bg-son px-6 py-3 font-semibold text-on-son hover:bg-son-dark"
+          >
+            Đọc tiếp <IconArrowRight size={18} />
+          </Link>
+          {post.author_name && <Author name={post.author_name} />}
+        </div>
       </div>
-      <h2 className="mt-5 max-w-3xl text-4xl leading-[1.08] font-extrabold tracking-[-0.035em] sm:text-5xl">
-        <Link href={`/news/${post.id}`} className="hover:underline hover:decoration-4 hover:underline-offset-8">
-          {post.title}
-        </Link>
-      </h2>
-      {post.excerpt && <p className="mt-5 max-w-2xl text-xl leading-relaxed text-ink-soft">{post.excerpt}</p>}
-      <EventLine post={post} />
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-        <Link href={`/news/${post.id}`} className="flex items-center gap-2 rounded-full bg-son px-6 py-3 font-semibold text-on-son hover:bg-son-dark">
-          Đọc tiếp <IconArrowRight size={18} />
-        </Link>
-        {post.author_name && <Author name={post.author_name} />}
-      </div>
+      {post.cover_url && (
+        // eslint-disable-next-line @next/next/no-img-element -- ảnh qua URL ký ngắn hạn
+        <img
+          src={post.cover_url}
+          alt=""
+          className="aspect-[4/3] w-full rounded-3xl object-cover lg:order-last"
+        />
+      )}
     </article>
   );
 }
@@ -134,25 +203,53 @@ function TimelineItem({ post }: { post: PostSummary }) {
   return (
     <li className="relative">
       <div className="mb-2 sm:absolute sm:top-6 sm:-left-36 sm:mb-0 sm:w-28 sm:text-right">
-        <p className="text-4xl leading-none font-extralight tabular-nums">{d.day}</p>
+        <p className="text-4xl leading-none font-extralight tabular-nums">
+          {d.day}
+        </p>
         <p className="mt-1 text-sm font-semibold text-ink-soft">{d.month}</p>
       </div>
-      <span aria-hidden className="absolute top-8 -left-[1.2rem] hidden size-2.5 rounded-full bg-ink sm:block" />
-      <article className="hover:shadow-soft rounded-[1.75rem] border border-line bg-surface p-6 transition sm:p-8">
-        <p className="text-sm font-semibold text-ink-soft">{categoryLabel(post.category)}</p>
-        <h2 className="mt-2 text-2xl leading-snug font-extrabold tracking-tight">
-          <Link href={`/news/${post.id}`} className="hover:underline hover:underline-offset-4">
-            {post.title}
-          </Link>
-        </h2>
-        {post.excerpt && <p className="mt-3 max-w-2xl text-lg text-ink-soft">{post.excerpt}</p>}
-        <EventLine post={post} />
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-          <Link href={`/news/${post.id}`} className="font-semibold underline decoration-2 underline-offset-4">
-            Đọc tiếp
-          </Link>
-          {post.author_name && <Author name={post.author_name} />}
+      <span
+        aria-hidden
+        className="absolute top-8 -left-[1.2rem] hidden size-2.5 rounded-full bg-ink sm:block"
+      />
+      <article className="hover:shadow-soft flex gap-6 rounded-[1.75rem] border border-line bg-surface p-6 transition sm:p-8">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-ink-soft">
+            {categoryLabel(post.category)}
+          </p>
+          <h2 className="mt-2 text-2xl leading-snug font-extrabold tracking-tight">
+            <Link
+              href={`/news/${post.id}`}
+              className="hover:underline hover:underline-offset-4"
+            >
+              {post.title}
+            </Link>
+          </h2>
+          {post.excerpt && (
+            <p className="mt-3 max-w-2xl text-lg text-ink-soft">
+              {post.excerpt}
+            </p>
+          )}
+          <EventLine post={post} />
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+            <Link
+              href={`/news/${post.id}`}
+              className="font-semibold underline decoration-2 underline-offset-4"
+            >
+              Đọc tiếp
+            </Link>
+            {post.author_name && <Author name={post.author_name} />}
+          </div>
         </div>
+        {post.cover_thumb_url && (
+          // eslint-disable-next-line @next/next/no-img-element -- ảnh qua URL ký ngắn hạn
+          <img
+            src={post.cover_thumb_url}
+            alt=""
+            loading="lazy"
+            className="hidden size-36 shrink-0 rounded-2xl object-cover sm:block"
+          />
+        )}
       </article>
     </li>
   );
@@ -180,7 +277,9 @@ function Author({ name }: { name: string }) {
   const initial = name.trim().split(/\s+/).pop()?.[0]?.toUpperCase() ?? "?";
   return (
     <span className="flex items-center gap-2.5 text-sm">
-      <span className="flex size-9 items-center justify-center rounded-full bg-surface font-bold ring-1 ring-line">{initial}</span>
+      <span className="flex size-9 items-center justify-center rounded-full bg-surface font-bold ring-1 ring-line">
+        {initial}
+      </span>
       <span>
         <span className="text-ink-soft">Đăng bởi </span>
         <span className="font-semibold">{name}</span>

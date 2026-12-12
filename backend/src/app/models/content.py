@@ -39,6 +39,9 @@ class Media(UUIDPk, Base):
     height: Mapped[int | None] = mapped_column(Integer)
     caption: Mapped[str | None] = mapped_column(Text)
     taken_y: Mapped[int | None] = mapped_column(Integer)
+    # Tên file gốc (chỉ để hiển thị/tải về) và băm nội dung gốc (phát hiện ảnh trùng).
+    filename: Mapped[str | None] = mapped_column(String(255))
+    content_hash: Mapped[str | None] = mapped_column(String(64), index=True)
     status: Mapped[MediaStatus] = mapped_column(
         pg_enum(MediaStatus, "media_status"), default=MediaStatus.QUARANTINE
     )
@@ -46,6 +49,20 @@ class Media(UUIDPk, Base):
         ForeignKey("users.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = _created_at()
+
+
+class PostMedia(Base):
+    """Ảnh/tài liệu đính kèm bản tin (theo thứ tự)."""
+
+    __tablename__ = "post_media"
+
+    post_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True
+    )
+    media_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("media.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    position: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class MediaPerson(Base):

@@ -20,6 +20,7 @@ from app.models import (
     User,
 )
 from app.models.enums import ParentKind, RequestKind, UnionStatus
+from app.schemas.media import MediaUploadPayload
 from app.schemas.person import (
     EDITABLE_FIELDS,
     ParentChildRel,
@@ -32,6 +33,7 @@ from app.schemas.person import (
     UnionRel,
 )
 from app.schemas.post import PostCreatePayload
+from app.services import media as media_svc
 from app.services import people
 from app.services.audit import audit
 
@@ -211,6 +213,11 @@ async def _update(
         raise ApplyError("Hồ sơ không còn tồn tại.")
     before = await people.snapshot(db, person)
     fields = set(payload.changes.model_fields_set)
+    if "avatar_media_id" in fields and payload.changes.avatar_media_id:
+        found = await media_svc.load_many(db, [payload.changes.avatar_media_id])
+        if media_svc.usable_issues(found, [payload.changes.avatar_media_id]):
+            raise ApplyError("Ảnh đại diện không còn dùng được.")
+        media_svc.approve(found.values())
     _set_scalars(person, payload.changes, fields)
     _refresh_name(person)
     await _replace_lists(db, person.id, payload.changes, fields)
@@ -610,9 +617,14 @@ async def _post_create(
     from app.services import posts
 
     data = PostCreatePayload.model_validate(req.payload)
-    post = Post(author_id=req.submitted_by, approved_by=actor_id, **data.model_dump())
+    post = Post(
+        author_id=req.submitted_by,
+        approved_by=actor_id,
+        **data.model_dump(exclude={"media_ids"}),
+    )
     db.add(post)
     await db.flush()
+    await _attach_post_media(db, post.id, data.cover_media_id, data.media_ids)
     actor = await db.get(User, actor_id)
     if actor is None:
         raise ApplyError("Không tìm thấy người duyệt.")
@@ -627,6 +639,68 @@ async def _post_create(
         request_id=req.id,
         ip=ip,
     )
+
+
+async def _attach_post_media(
+    db: AsyncSession,
+    post_id: uuid.UUID,
+    cover_id: uuid.UUID | None,
+    media_ids: list[uuid.UUID],
+) -> None:
+    ids = [*([cover_id] if cover_id else []), *media_ids]
+    found = await media_svc.load_many(db, ids)
+    if media_svc.usable_issues(found, ids):
+        raise ApplyError("Có ảnh/tài liệu không còn dùng được.")
+    media_svc.approve(found.values())
+    await media_svc.set_post_media(db, post_id, media_ids)
+
+
+async def _media_upload(
+    db: AsyncSession, req: ChangeRequest, actor_id: uuid.UUID, ip: str | None
+) -> uuid.UUID | None:
+    data = MediaUploadPayload.model_validate(req.payload)
+    ids = [i.media_id for i in data.items]
+    found = await media_svc.load_many(db, ids)
+    if media_svc.usable_issues(found, ids):
+        raise ApplyError("Có ảnh/tài liệu không còn dùng được.")
+    person_ids = list(
+        dict.fromkeys([*data.person_ids, *([data.avatar_for] if data.avatar_for else [])])
+    )
+    for item in data.items:
+        m = found[item.media_id]
+        m.caption = item.caption
+        m.taken_y = data.taken_y
+        await media_svc.set_people(db, m.id, person_ids)
+    media_svc.approve(found.values())
+    if data.avatar_for:
+        person = await people.get_person(db, data.avatar_for, lock=True)
+        if person is None:
+            raise ApplyError("Hồ sơ không còn tồn tại.")
+        before = person.avatar_media_id
+        person.avatar_media_id = data.items[0].media_id
+        audit(
+            db,
+            action="person.updated",
+            entity="person",
+            entity_id=person.id,
+            actor_id=actor_id,
+            before={"avatar_media_id": str(before) if before else None},
+            after={"avatar_media_id": str(person.avatar_media_id)},
+            request_id=req.id,
+            ip=ip,
+        )
+    for mid in ids:
+        audit(
+            db,
+            action="media.approved",
+            entity="media",
+            entity_id=mid,
+            actor_id=actor_id,
+            after={"caption": found[mid].caption, "people": [str(p) for p in person_ids]},
+            request_id=req.id,
+            ip=ip,
+        )
+    return data.avatar_for or (person_ids[0] if person_ids else None)
 
 
 async def apply_request(
@@ -645,4 +719,6 @@ async def apply_request(
     if req.kind == RequestKind.POST_CREATE:
         await _post_create(db, req, actor_id, ip)
         return None
+    if req.kind == RequestKind.MEDIA_UPLOAD:
+        return await _media_upload(db, req, actor_id, ip)
     raise ApplyError(f"Loại đề xuất chưa hỗ trợ: {req.kind}")

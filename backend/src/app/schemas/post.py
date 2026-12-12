@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.models.enums import PostCategory
 from app.schemas.auth import StrictModel
+from app.schemas.media import MediaOut
 
 Title = Annotated[str, Field(min_length=3, max_length=300)]
 Excerpt = Annotated[str, Field(max_length=600)]
@@ -22,6 +23,9 @@ class PostCreatePayload(StrictModel):
     body_md: Body = ""
     event_date: date | None = None
     event_place: Place | None = None
+    cover_media_id: uuid.UUID | None = None
+    # Ảnh/tài liệu đính kèm, theo thứ tự hiển thị.
+    media_ids: Annotated[list[uuid.UUID], Field(max_length=30)] = []
 
 
 class PostIn(PostCreatePayload):
@@ -43,10 +47,14 @@ class PostSummary(BaseModel):
     published_at: datetime | None
     author_name: str | None
     cover_url: str | None = None
+    cover_thumb_url: str | None = None
 
 
 class PostOut(PostSummary):
     body_md: str
+    cover_media_id: uuid.UUID | None
+    cover: MediaOut | None = None
+    media: list[MediaOut] = []
     approved_by_name: str | None
     updated_at: datetime
 

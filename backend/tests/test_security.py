@@ -21,6 +21,8 @@ PUBLIC = {
     "/api/auth/verify-email",
     "/api/auth/forgot-password",
     "/api/auth/reset-password",
+    # Kho file local khi dev: quyền truy cập là chữ ký HMAC trên URL; production luôn 404.
+    "/api/dev-media/{key:path}",
 }
 # Endpoint chỉ cần đăng nhập (dùng cho tài khoản chưa được duyệt).
 SESSION_ONLY = {
@@ -141,3 +143,11 @@ def test_prod_rejects_spoofable_ip_header() -> None:
     assert Settings(**common, client_ip_header="cf-connecting-ip").session_cookie_name == (
         "__Host-session"
     )
+
+
+async def test_dev_media_off_in_prod(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services import storage
+
+    monkeypatch.setattr(storage, "use_local", lambda: False)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        assert (await c.get("/api/dev-media/q/x?op=get")).status_code == 404
