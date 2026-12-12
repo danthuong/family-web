@@ -55,11 +55,11 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-5 rounded-2xl border border-line bg-white p-6 sm:flex-row sm:items-center">
+      <section className="flex flex-col gap-5 rounded-2xl border border-line bg-surface p-6 sm:flex-row sm:items-center">
         <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={112} />
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-serif text-3xl font-semibold text-son">{p.full_name}</h1>
+            <h1 className="tracking-tight text-3xl font-bold text-ink">{p.full_name}</h1>
             {!p.in_clan && <Badge>Dâu/rể</Badge>}
             {!p.is_living && <Badge tone="bronze">Đã mất</Badge>}
           </div>
@@ -72,7 +72,7 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
           {p.linked_user_name && <p className="mt-1 text-sm text-ink-soft">Tài khoản: {p.linked_user_name}</p>}
         </div>
         <div className="flex flex-col gap-2 sm:items-end">
-          <Link href={`/people/${p.id}/edit`} className="rounded-lg bg-son px-5 py-3 text-center font-semibold text-white hover:bg-son-dark">
+          <Link href={`/people/${p.id}/edit`} className="rounded-full bg-son px-5 py-3 text-center font-semibold text-on-son hover:bg-son-dark">
             {isAdmin ? "Sửa thông tin" : "Đề xuất sửa"}
           </Link>
           <Link href={`/tree?root=${p.id}`} className="rounded-lg border border-line px-5 py-3 text-center font-semibold hover:bg-paper-dark">
@@ -203,8 +203,8 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-5">
-      <h2 className="font-serif text-xl font-semibold text-son">{title}</h2>
+    <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
+      <h2 className="tracking-tight text-xl font-bold text-ink">{title}</h2>
       {children}
     </section>
   );

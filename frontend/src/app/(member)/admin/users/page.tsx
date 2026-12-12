@@ -58,7 +58,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
               key={t.key}
               href={`/admin/users?filter=${t.key}`}
               className={`rounded-full border px-4 py-2 text-sm font-medium ${
-                t.key === filter ? "border-son bg-son text-white" : "border-line bg-white hover:bg-paper-dark"
+                t.key === filter ? "border-son bg-son text-on-son" : "border-line bg-surface hover:bg-paper-dark"
               }`}
             >
               {t.label} ({counts?.[t.key] ?? 0})
@@ -72,7 +72,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
             name="q"
             defaultValue={q}
             placeholder="Tìm theo tên hoặc email…"
-            className="w-full rounded-lg border border-line bg-white px-4 py-2.5"
+            className="w-full rounded-lg border border-line bg-surface px-4 py-2.5"
           />
         </form>
 
@@ -90,11 +90,11 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
       </section>
 
       <aside className="flex flex-col gap-3">
-        <h2 className="font-serif text-xl font-semibold text-son">Hoạt động gần đây</h2>
+        <h2 className="tracking-tight text-xl font-bold text-ink">Hoạt động gần đây</h2>
         <p className="text-sm text-ink-soft">Mọi thao tác của các admin đều được ghi lại và không thể xoá.</p>
         <ol className="flex flex-col gap-3">
           {(activity ?? []).map((a) => (
-            <li key={a.id} className="rounded-lg border border-line bg-white p-3 text-sm">
+            <li key={a.id} className="rounded-lg border border-line bg-surface p-3 text-sm">
               <p>
                 <strong>{a.actor_name ?? "Hệ thống"}</strong> {ACTION_LABELS[a.action] ?? a.action}{" "}
                 <strong>{a.target_name}</strong>
@@ -123,7 +123,7 @@ function UserCard({ user: u, selfId }: { user: AdminUser; selfId: string }) {
         : (["approve"] as const);
 
   return (
-    <li className="flex flex-col gap-3 rounded-xl border border-line bg-white p-5">
+    <li className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-lg font-semibold">

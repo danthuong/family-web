@@ -135,7 +135,7 @@ export function LinkExisting({ person, isAdmin, excludeIds }: { person: PersonSu
     <div className="flex flex-col gap-3 rounded-xl border border-line bg-paper p-4">
       <label className="flex flex-col gap-1.5">
         <span className="font-medium">Người kia là… của {person.full_name}</span>
-        <select value={type} onChange={(e) => { setType(e.target.value as typeof type); req.reset(); }} className="rounded-lg border border-line bg-white px-4 py-3">
+        <select value={type} onChange={(e) => { setType(e.target.value as typeof type); req.reset(); }} className="rounded-lg border border-line bg-surface px-4 py-3">
           <option value="child">Con</option>
           <option value="parent">Cha/mẹ</option>
           <option value="spouse">Vợ/chồng</option>

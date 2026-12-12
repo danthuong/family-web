@@ -18,6 +18,7 @@ from app.schemas.person import (
     PersonUpdatePayload,
     RelationPayload,
 )
+from app.schemas.post import PostCreatePayload
 from app.services import integrity, people
 from app.services.apply import ApplyError, apply_request
 from app.services.audit import audit
@@ -25,6 +26,7 @@ from app.services.jobs import enqueue_email
 from app.services.notify import notify_admins
 
 PAYLOAD_MODELS = {
+    RequestKind.POST_CREATE: PostCreatePayload,
     RequestKind.PERSON_CREATE: PersonCreatePayload,
     RequestKind.PERSON_UPDATE: PersonUpdatePayload,
     RequestKind.PERSON_MERGE: PersonMergePayload,
@@ -40,6 +42,8 @@ KIND_LABELS = {
     RequestKind.RELATION_CREATE: "thêm quan hệ",
     RequestKind.RELATION_DELETE: "xoá quan hệ",
     RequestKind.MEDIA_UPLOAD: "tải ảnh",
+    RequestKind.PERSON_MERGE: "gộp hồ sơ",
+    RequestKind.POST_CREATE: "đăng bản tin",
 }
 
 
@@ -114,6 +118,8 @@ async def _apply_and_close(
 async def _target_name(db: AsyncSession, req: ChangeRequest) -> str | None:
     if req.kind == RequestKind.PERSON_CREATE:
         return req.payload.get("person", {}).get("full_name")
+    if req.kind == RequestKind.POST_CREATE:
+        return req.payload.get("title")
     if req.target_person_id:
         p = await db.get(Person, req.target_person_id)
         return p.full_name if p else None

@@ -41,7 +41,7 @@ export function PersonPicker({
     return (
       <div className="flex flex-col gap-1.5">
         <span className="font-medium">{label}</span>
-        <div className="flex items-center gap-3 rounded-lg border border-line bg-white px-3 py-2">
+        <div className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2">
           <Avatar url={value.avatar_url} name={value.full_name} gender={value.gender} size={36} />
           <div className="flex-1">
             <p className="font-medium">{value.full_name}</p>
@@ -68,10 +68,10 @@ export function PersonPicker({
         onChange={(e) => setQ(e.target.value)}
         placeholder={placeholder}
         autoComplete="off"
-        className="w-full rounded-lg border border-line bg-white px-4 py-3"
+        className="w-full rounded-lg border border-line bg-surface px-4 py-3"
       />
       {q.trim().length >= 2 && results.length > 0 && (
-        <ul className="absolute top-full z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-line bg-white shadow-lg">
+        <ul className="absolute top-full z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-line bg-surface shadow-lg">
           {results.map((p) => (
             <li key={p.id}>
               <button

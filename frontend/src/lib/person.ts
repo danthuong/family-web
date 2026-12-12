@@ -61,6 +61,7 @@ export const KIND_LABELS: Record<string, string> = {
   relation_delete: "Xoá quan hệ",
   media_upload: "Tải ảnh",
   person_merge: "Gộp hồ sơ",
+  post_create: "Đăng bản tin",
 };
 
 export const STATUS_LABELS: Record<string, string> = {

@@ -24,6 +24,11 @@ class ClanIn(StrictModel):
     name: Annotated[str, Field(min_length=1, max_length=200)]
     intro_md: Annotated[str, Field(max_length=20000)] | None = None
     ancestral_hall_address: Annotated[str, Field(max_length=500)] | None = None
+    tagline: Annotated[str, Field(max_length=200)] | None = None
+    origin_place: Annotated[str, Field(max_length=500)] | None = None
+    ancestor_memorial: Annotated[str, Field(max_length=200)] | None = None
+    contact_name: Annotated[str, Field(max_length=200)] | None = None
+    contact_phone: Annotated[str, Field(max_length=50)] | None = None
 
 
 @router.put("/clan")
@@ -34,11 +39,7 @@ async def update_clan(body: ClanIn, request: Request, auth: Admin, db: DB) -> Cl
         clan = ClanSettings(id=1, **body.model_dump())
         db.add(clan)
     else:
-        before = {
-            "name": clan.name,
-            "intro_md": clan.intro_md,
-            "ancestral_hall_address": clan.ancestral_hall_address,
-        }
+        before = {k: getattr(clan, k) for k in ClanIn.model_fields}
         for k, v in body.model_dump().items():
             setattr(clan, k, v)
     audit(

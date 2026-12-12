@@ -54,7 +54,8 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: "/((?!api|_next/static|_next/image|favicon.ico|robots.txt).*)",
+      // images/public: logo + ảnh trang đăng nhập, cần xem được trước khi đăng nhập.
+      source: "/((?!api|_next/static|_next/image|images/public|favicon.ico|robots.txt).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

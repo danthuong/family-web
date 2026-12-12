@@ -67,7 +67,7 @@ export function UserActions({
       <div className="flex w-full flex-col gap-3 rounded-lg border border-line bg-paper p-3">
         {error && <Alert kind="error">{error}</Alert>}
         <textarea
-          className="min-h-20 w-full rounded-lg border border-line bg-white px-3 py-2"
+          className="min-h-20 w-full rounded-lg border border-line bg-surface px-3 py-2"
           placeholder={l.notePlaceholder}
           maxLength={500}
           value={note}

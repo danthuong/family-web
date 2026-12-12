@@ -14,7 +14,7 @@ export default async function NotificationsPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="font-serif text-3xl font-semibold text-son">Thông báo</h1>
+        <h1 className="tracking-tight text-3xl font-bold text-ink">Thông báo</h1>
         {(data?.unread ?? 0) > 0 && <MarkAllRead />}
       </div>
       {items.length === 0 ? (
@@ -24,7 +24,7 @@ export default async function NotificationsPage() {
           {items.map((n) => {
             const { text, href } = describeNotification(n, me.role === "admin");
             const body = (
-              <div className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${n.read ? "border-line bg-white" : "border-bronze bg-bronze/10"}`}>
+              <div className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${n.read ? "border-line bg-surface" : "border-bronze bg-bronze/10"}`}>
                 {!n.read && <span className="mt-2 size-2 shrink-0 rounded-full bg-son" aria-label="Chưa đọc" />}
                 <div>
                   <p>{text}</p>

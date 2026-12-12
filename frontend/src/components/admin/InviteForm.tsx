@@ -44,7 +44,7 @@ export function InviteForm() {
       </Button>
     );
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4 rounded-xl border border-line bg-white p-5">
+    <form onSubmit={onSubmit} className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5">
       <p className="text-ink-soft">Tài khoản được mời đã được duyệt sẵn; người nhận chỉ cần bấm link trong email để đặt mật khẩu.</p>
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
       <div className="grid gap-4 sm:grid-cols-2">

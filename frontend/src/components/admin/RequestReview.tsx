@@ -15,12 +15,27 @@ import { FIELD_LABELS } from "@/lib/person";
 type P = Record<string, unknown>;
 
 /** Các trường đơn giản (chữ/số) admin được sửa nhanh trước khi duyệt. */
-function editableFields(r: RequestDetail): { path: "person" | "changes"; data: P } | null {
+function editableFields(r: RequestDetail): { path: "person" | "changes" | null; data: P } | null {
   const payload = r.payload as P;
   if (r.kind === "person_create") return { path: "person", data: (payload.person ?? {}) as P };
   if (r.kind === "person_update") return { path: "changes", data: (payload.changes ?? {}) as P };
+  if (r.kind === "post_create") {
+    // Bản tin: sửa trực tiếp các trường ở gốc payload (trừ loại tin).
+    const { category: _category, ...rest } = payload;
+    void _category;
+    return { path: null, data: { title: "", excerpt: null, event_place: null, body_md: "", ...rest } };
+  }
   return null;
 }
+
+const POST_LABELS: Record<string, string> = {
+  title: "Tiêu đề",
+  excerpt: "Tóm tắt",
+  body_md: "Nội dung",
+  event_place: "Địa điểm",
+  event_date: "Ngày diễn ra (YYYY-MM-DD)",
+};
+const LONG_TEXT = new Set(["bio_md", "body_md", "excerpt"]);
 
 export function RequestReview({ r }: { r: RequestDetail }) {
   const router = useRouter();
@@ -45,7 +60,7 @@ export function RequestReview({ r }: { r: RequestDetail }) {
       const orig = editable.data[k];
       data[k] = v.trim() === "" ? null : typeof orig === "number" ? Number(v) : v.trim();
     }
-    return { ...(r.payload as P), [editable.path]: data };
+    return editable.path ? { ...(r.payload as P), [editable.path]: data } : { ...(r.payload as P), ...data };
   }
 
   async function act(action: "approve" | "reject") {
@@ -104,17 +119,17 @@ export function RequestReview({ r }: { r: RequestDetail }) {
               {Object.entries(editable.data)
                 .filter(([, v]) => v === null || typeof v === "string" || typeof v === "number")
                 .map(([k, v]) => (
-                  <label key={k} className={`flex flex-col gap-1 ${k === "bio_md" ? "sm:col-span-2" : ""}`}>
-                    <span className="text-sm font-medium">{FIELD_LABELS[k] ?? k}</span>
-                    {k === "bio_md" ? (
+                  <label key={k} className={`flex flex-col gap-1 ${LONG_TEXT.has(k) ? "sm:col-span-2" : ""}`}>
+                    <span className="text-sm font-medium">{(r.kind === "post_create" ? POST_LABELS[k] : FIELD_LABELS[k]) ?? k}</span>
+                    {LONG_TEXT.has(k) ? (
                       <textarea
-                        className="min-h-28 rounded-lg border border-line bg-white px-3 py-2"
+                        className="min-h-28 rounded-lg border border-line bg-surface px-3 py-2"
                         value={edits[k] ?? (v == null ? "" : String(v))}
                         onChange={(e) => setEdits({ ...edits, [k]: e.target.value })}
                       />
                     ) : (
                       <input
-                        className="rounded-lg border border-line bg-white px-3 py-2"
+                        className="rounded-lg border border-line bg-surface px-3 py-2"
                         type={typeof v === "number" ? "number" : "text"}
                         value={edits[k] ?? (v == null ? "" : String(v))}
                         onChange={(e) => setEdits({ ...edits, [k]: e.target.value })}

@@ -26,7 +26,7 @@ export default async function AdminRequestPage({ params }: PageProps<"/admin/req
           </Link>
           <RequestBadges r={r} />
         </div>
-        <section className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5">
+        <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
           <RequestView r={r} />
           <RequestHistory r={r} />
         </section>
@@ -40,7 +40,7 @@ export default async function AdminRequestPage({ params }: PageProps<"/admin/req
             ))}
           </div>
         )}
-        <section className="rounded-2xl border border-line bg-white p-5">
+        <section className="rounded-2xl border border-line bg-surface p-5">
           {r.status === "pending" ? (
             <RequestReview r={r} />
           ) : (
@@ -61,7 +61,7 @@ export default async function AdminRequestPage({ params }: PageProps<"/admin/req
             <h2 className="font-semibold text-amber-950">Có thể trùng với</h2>
             <ul className="mt-2 flex flex-col gap-2">
               {r.candidates.map((c) => (
-                <li key={c.id} className="rounded-lg bg-white px-3 py-2">
+                <li key={c.id} className="rounded-lg bg-surface px-3 py-2">
                   <Link href={`/people/${c.id}`} target="_blank" className="font-semibold text-son hover:underline">
                     {c.full_name}
                   </Link>
@@ -78,7 +78,7 @@ export default async function AdminRequestPage({ params }: PageProps<"/admin/req
           </section>
         )}
         {r.persons.length > 0 && (
-          <section className="rounded-2xl border border-line bg-white p-4">
+          <section className="rounded-2xl border border-line bg-surface p-4">
             <h2 className="font-semibold">Người liên quan</h2>
             <ul className="mt-2 flex flex-col gap-1.5 text-sm">
               {r.persons.map((p) => (

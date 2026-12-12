@@ -46,6 +46,11 @@ export function describeNotification(n: Notification, isAdmin: boolean): { text:
       return { text: `${actor} đã đặt lại xác thực 2 lớp cho ${target}.`, href: userHref };
     case "person.restored":
       return { text: `${actor} đã khôi phục hồ sơ ${target}.`, href: n.ref_id ? `/people/${n.ref_id}` : null };
+    case "post.published":
+      return {
+        text: `${actor} đăng bản tin${s(d.category_label) ? ` (${s(d.category_label).toLowerCase()})` : ""}: ${s(d.title)}`,
+        href: n.ref_id ? `/news/${n.ref_id}` : "/news",
+      };
     case "clan.updated":
       return { text: `${actor} đã cập nhật thông tin dòng họ.`, href: "/" };
     case "security.read_rate_exceeded":

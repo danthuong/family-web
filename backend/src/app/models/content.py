@@ -1,11 +1,13 @@
 """Ảnh, đề xuất, thông báo, nhật ký, việc chạy nền."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
@@ -19,7 +21,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, UUIDPk, utcnow
-from app.models.enums import MediaStatus, RequestKind, RequestStatus, pg_enum
+from app.models.enums import MediaStatus, PostCategory, RequestKind, RequestStatus, pg_enum
 
 
 def _created_at() -> Mapped[datetime]:
@@ -125,3 +127,31 @@ class Job(Base):
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(Text)
+
+
+class Post(UUIDPk, Base):
+    """Bản tin / thông báo của dòng họ. `published_at` trống = bản nháp (chỉ admin thấy)."""
+
+    __tablename__ = "posts"
+    __table_args__ = (Index("ix_posts_published", "published_at"),)
+
+    title: Mapped[str] = mapped_column(String(300))
+    category: Mapped[PostCategory] = mapped_column(pg_enum(PostCategory, "post_category"))
+    excerpt: Mapped[str | None] = mapped_column(Text)
+    body_md: Mapped[str] = mapped_column(Text, default="")
+    cover_media_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("media.id", ondelete="SET NULL")
+    )
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    event_date: Mapped[date | None] = mapped_column(Date)
+    event_place: Mapped[str | None] = mapped_column(String(300))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    author_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    approved_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), default=utcnow, onupdate=utcnow
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

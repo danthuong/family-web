@@ -1,18 +1,16 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro, Noto_Serif } from "next/font/google";
+import { Be_Vietnam_Pro } from "next/font/google";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
+
+import { TEXT_COOKIE, THEME_COOKIE } from "@/lib/constants";
+
 import "./globals.css";
 
 const beVietnam = Be_Vietnam_Pro({
   variable: "--font-be-vietnam",
   subsets: ["vietnamese", "latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const notoSerif = Noto_Serif({
-  variable: "--font-noto-serif",
-  subsets: ["vietnamese", "latin"],
-  weight: ["500", "600", "700"],
+  weight: ["200", "300", "400", "500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
@@ -23,8 +21,16 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Mọi trang render theo từng request để nhận CSP nonce mới (xem src/proxy.ts).
   await connection();
+  const jar = await cookies();
+  const theme = jar.get(THEME_COOKIE)?.value;
+  const text = jar.get(TEXT_COOKIE)?.value;
   return (
-    <html lang="vi" className={`${beVietnam.variable} ${notoSerif.variable} h-full antialiased`}>
+    <html
+      lang="vi"
+      className={`${beVietnam.variable} h-full antialiased`}
+      data-theme={theme === "light" || theme === "dark" ? theme : undefined}
+      data-text={text === "large" ? "large" : undefined}
+    >
       <body className="flex min-h-full flex-col font-sans">{children}</body>
     </html>
   );

@@ -1,71 +1,178 @@
 @import "tailwindcss";
 
-/* Bảng màu truyền thống: giấy kem, đỏ son, nâu gỗ, vàng đồng. */
-@theme {
-  --color-paper: #fbf7ef;
-  --color-paper-dark: #f3ecdd;
-  --color-ink: #2b2118;
-  --color-ink-soft: #5c4d3f;
-  --color-son: #9e2a2b;
-  --color-son-dark: #7d1f20;
-  --color-wood: #7a5236;
-  --color-bronze: #b08d57;
-  --color-line: #e2d6c2;
+/* `dark:` = người dùng chọn Tối, hoặc để Tự động mà hệ điều hành đang tối. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
 
-  --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-noto-serif), ui-serif, Georgia, serif;
+/*
+ * Bảng màu theo biến CSS → đổi chế độ Sáng / Tối chỉ bằng thuộc tính trên <html>.
+ * Tên class giữ như cũ (paper, ink, son…) để mọi trang đổi màu cùng lúc.
+ *   paper       nền trang          paper-dark  nền khối phụ, hover
+ *   surface     nền thẻ            line        đường viền
+ *   ink         chữ chính          ink-soft    chữ phụ
+ *   son         điểm nhấn: nút chính, liên kết (sáng: đỏ son; tối: trắng như trang mẫu)
+ *   on-son      chữ trên nền son   danger      lỗi
+ *   band        khối nổi bật (số liệu, chân trang)
+ */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-dark: var(--muted);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-son: var(--accent);
+  --color-son-dark: var(--accent-strong);
+  --color-on-son: var(--on-accent);
+  --color-wood: var(--wood);
+  --color-bronze: var(--bronze);
+  --color-danger: var(--danger);
+  --color-band: var(--band);
+  --color-on-band: var(--on-band);
+  --color-on-band-soft: var(--on-band-soft);
+
+  --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* Tiêu đề cũng dùng chữ không chân, đậm và khít như trang mẫu. */
+  --font-serif: var(--font-be-vietnam), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+/* Sáng: tươi, nhiều trắng, chữ đậm rõ cho người lớn tuổi; điểm nhấn đỏ son ấm. */
+:root {
+  color-scheme: light;
+  --paper: #ffffff;
+  --muted: #f6f4f0;
+  --surface: #ffffff;
+  --line: #e7e3db;
+  --ink: #1c1c1e;
+  --ink-soft: #55555b;
+  --accent: #c62828;
+  --accent-strong: #a11d1d;
+  --on-accent: #ffffff;
+  --wood: #8b5e34;
+  --bronze: #c8963e;
+  --danger: #c62828;
+  --band: #fff6e9;
+  --on-band: #2a1d10;
+  --on-band-soft: #6b5640;
+  --shadow-soft: 0 1px 2px rgb(28 28 30 / 0.04), 0 8px 24px rgb(28 28 30 / 0.06);
+}
+
+/* Tối: giống trang mẫu — nền đen, chữ trắng ngà, nút trắng. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0a0a0b;
+  --muted: #161618;
+  --surface: #1c1c1e;
+  --line: #2e2e32;
+  --ink: #f4f4f6;
+  --ink-soft: #a1a1a6;
+  --accent: #f4f4f6;
+  --accent-strong: #ffffff;
+  --on-accent: #111113;
+  --wood: #8e8e93;
+  --bronze: #c9a96e;
+  --danger: #ff6961;
+  --band: #000000;
+  --on-band: #f4f4f6;
+  --on-band-soft: #a1a1a6;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+/* Tự động: theo hệ điều hành (khi người dùng chưa chọn Sáng/Tối). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --paper: #0a0a0b;
+    --muted: #161618;
+    --surface: #1c1c1e;
+    --line: #2e2e32;
+    --ink: #f4f4f6;
+    --ink-soft: #a1a1a6;
+    --accent: #f4f4f6;
+    --accent-strong: #ffffff;
+    --on-accent: #111113;
+    --wood: #8e8e93;
+    --bronze: #c9a96e;
+    --danger: #ff6961;
+    --band: #000000;
+    --on-band: #f4f4f6;
+    --on-band-soft: #a1a1a6;
+    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+  }
 }
 
 html {
-  /* Web chỉ có tông sáng: không để trình duyệt/thư viện tự đổi sang tối theo hệ điều hành. */
-  color-scheme: light;
-  /* Chữ mặc định to hơn một chút cho người lớn tuổi. */
+  /* Chữ mặc định to hơn một chút cho người lớn tuổi; "Cỡ chữ lớn" to hơn nữa. */
   font-size: 17px;
+}
+html[data-text="large"] {
+  font-size: 19.5px;
 }
 
 body {
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--paper);
+  color: var(--ink);
+  overflow-x: clip;
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-bronze);
+  outline: 3px solid var(--bronze);
   outline-offset: 2px;
 }
 
-/* Nội dung Markdown (tiểu sử, giới thiệu) — không dùng plugin typography để giữ nhẹ. */
-.prose-giapha p { margin: 0.6em 0; }
-.prose-giapha ul { list-style: disc; padding-left: 1.5em; margin: 0.6em 0; }
-.prose-giapha ol { list-style: decimal; padding-left: 1.5em; margin: 0.6em 0; }
-.prose-giapha h1, .prose-giapha h2, .prose-giapha h3 { font-family: var(--font-serif); font-weight: 600; color: var(--color-son); margin: 1em 0 0.4em; }
-.prose-giapha h1 { font-size: 1.4em; } .prose-giapha h2 { font-size: 1.25em; } .prose-giapha h3 { font-size: 1.1em; }
-.prose-giapha a { color: var(--color-son); text-decoration: underline; }
-.prose-giapha blockquote { border-left: 3px solid var(--color-line); padding-left: 1em; font-style: italic; }
-
-/* Cây gia phả (React Flow) — cùng tông giấy kem của trang. */
-.giapha-tree .react-flow {
-  color-scheme: light;
-  --xy-background-color: var(--color-paper);
-  --xy-edge-stroke: var(--color-wood);
-  --xy-minimap-background-color: #fffdf8;
-  --xy-controls-button-background-color: #fff;
-  --xy-controls-button-background-color-hover: var(--color-paper-dark);
-  --xy-controls-button-color: var(--color-ink);
-  --xy-controls-button-border-color: var(--color-line);
+/* Khối tràn hết chiều ngang màn hình dù nằm trong khung nội dung. */
+.full-bleed {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
 }
-.giapha-tree .react-flow__controls {
+
+.shadow-soft {
+  box-shadow: var(--shadow-soft);
+}
+
+/* Nội dung Markdown (tiểu sử, giới thiệu, bản tin) — không dùng plugin typography để giữ nhẹ. */
+.prose-giapha { line-height: 1.75; }
+.prose-giapha p { margin: 0.75em 0; }
+.prose-giapha ul { list-style: disc; padding-left: 1.5em; margin: 0.75em 0; }
+.prose-giapha ol { list-style: decimal; padding-left: 1.5em; margin: 0.75em 0; }
+.prose-giapha li { margin: 0.25em 0; }
+.prose-giapha h1, .prose-giapha h2, .prose-giapha h3 { font-weight: 800; letter-spacing: -0.02em; color: var(--ink); margin: 1.4em 0 0.5em; line-height: 1.2; }
+.prose-giapha h1 { font-size: 1.6em; } .prose-giapha h2 { font-size: 1.35em; } .prose-giapha h3 { font-size: 1.15em; }
+.prose-giapha a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.prose-giapha strong { font-weight: 700; color: var(--ink); }
+.prose-giapha blockquote { border-left: 3px solid var(--line); padding-left: 1em; color: var(--ink-soft); }
+.prose-giapha hr { border-color: var(--line); margin: 2em 0; }
+
+/* Cây gia phả (React Flow) — theo bảng màu của trang ở cả hai chế độ. */
+.giapha-tree .react-flow {
+  --xy-background-color: var(--paper);
+  --xy-background-pattern-dots-color: var(--line);
+  --xy-edge-stroke: var(--wood);
+  --xy-minimap-background-color: var(--surface);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--paper) 65%, transparent);
+  --xy-minimap-node-background-color: var(--bronze);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--muted);
+  --xy-controls-button-color: var(--ink);
+  --xy-controls-button-color-hover: var(--ink);
+  --xy-controls-button-border-color: var(--line);
+}
+.giapha-tree .react-flow__controls,
+.giapha-tree .react-flow__minimap {
   overflow: hidden;
-  border: 1px solid var(--color-line);
-  border-radius: 0.75rem;
-  box-shadow: 0 2px 8px rgba(43, 33, 24, 0.08);
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+  box-shadow: var(--shadow-soft);
 }
 .giapha-tree .react-flow__controls-button {
   width: 34px;
   height: 34px;
-}
-.giapha-tree .react-flow__minimap {
-  overflow: hidden;
-  border: 1px solid var(--color-line);
-  border-radius: 0.75rem;
-  box-shadow: 0 2px 8px rgba(43, 33, 24, 0.08);
 }

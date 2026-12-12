@@ -64,7 +64,7 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
                 style={{ width: CARD_W, height: CARD_H }}
                 title={inClan ? undefined : "Vợ/chồng"}
                 className={`relative flex items-center gap-2.5 overflow-hidden rounded-xl border pr-2.5 pl-3.5 text-left shadow-[0_1px_3px_rgba(43,33,24,0.10)] transition hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(43,33,24,0.14)] ${
-                  p.is_living ? "bg-white" : "bg-[#f6f0e4]"
+                  p.is_living ? "bg-surface" : "bg-paper-dark"
                 } ${
                   selected
                     ? "border-son ring-2 ring-son/60"
@@ -97,7 +97,7 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
               type="button"
               disabled={loading}
               onClick={() => data.onExpand(id)}
-              className="rounded-full bg-son px-3 py-0.5 text-xs font-semibold text-white hover:bg-son-dark disabled:opacity-60"
+              className="rounded-full bg-son px-3 py-0.5 text-xs font-semibold text-on-son hover:bg-son-dark disabled:opacity-60"
             >
               {loading ? "Đang tải…" : `+${hidden} con`}
             </button>
@@ -108,7 +108,7 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
                 type="button"
                 onClick={() => data.onToggle(id)}
                 title="Mở nhánh"
-                className="rounded-full border border-bronze bg-white px-2.5 py-0.5 text-xs font-semibold text-wood hover:bg-paper-dark"
+                className="rounded-full border border-bronze bg-surface px-2.5 py-0.5 text-xs font-semibold text-wood hover:bg-paper-dark"
               >
                 +{loadedChildren + hidden}
               </button>
@@ -118,7 +118,7 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
                 onClick={() => data.onToggle(id)}
                 title="Thu gọn nhánh"
                 aria-label="Thu gọn nhánh"
-                className="flex size-5 items-center justify-center rounded-full border border-line bg-white text-sm leading-none text-ink-soft opacity-80 hover:border-bronze hover:text-ink hover:opacity-100"
+                className="flex size-5 items-center justify-center rounded-full border border-line bg-surface text-sm leading-none text-ink-soft opacity-80 hover:border-bronze hover:text-ink hover:opacity-100"
               >
                 −
               </button>
@@ -224,8 +224,6 @@ function Tree({
   return (
     <div className="giapha-tree relative h-[calc(100dvh-14rem)] min-h-[480px] overflow-hidden rounded-2xl border border-line bg-paper">
       <ReactFlow
-        // Luôn dùng tông sáng của trang, không theo chế độ tối của hệ điều hành.
-        className="light"
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -241,28 +239,27 @@ function Tree({
         onlyRenderVisibleElements
         proOptions={{ hideAttribution: true }}
       >
-        <Background gap={22} size={1.6} color="#d9cbb3" />
+        <Background gap={22} size={1.6} color="var(--line)" />
         <Controls showInteractive={false} />
         <MiniMap
           pannable
           zoomable
-          nodeColor="#c9ad80"
+          nodeColor="var(--bronze)"
           nodeBorderRadius={6}
-          maskColor="rgba(251, 247, 239, 0.65)"
           className="!hidden sm:!block"
         />
       </ReactFlow>
 
       {error && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 rounded-lg bg-son px-4 py-2 text-sm text-white">{error}</div>
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-son px-4 py-2 text-sm text-on-son">{error}</div>
       )}
 
       {selected && (
-        <aside className="absolute right-3 bottom-3 w-72 sm:top-3 sm:bottom-auto rounded-xl border border-line bg-white p-4 shadow-lg">
+        <aside className="absolute right-3 bottom-3 w-72 sm:top-3 sm:bottom-auto rounded-xl border border-line bg-surface p-4 shadow-lg">
           <div className="flex items-start gap-3">
             <Avatar url={selected.avatar_url} name={selected.full_name} gender={selected.gender} size={52} />
             <div className="min-w-0 flex-1">
-              <p className="font-serif text-lg leading-tight font-semibold text-son">{selected.full_name}</p>
+              <p className="tracking-tight text-lg leading-tight font-bold text-ink">{selected.full_name}</p>
               <p className="text-sm text-ink-soft">
                 {[selected.generation ? `Đời ${selected.generation}` : null, lifespan(selected) || null].filter(Boolean).join(" · ")}
               </p>

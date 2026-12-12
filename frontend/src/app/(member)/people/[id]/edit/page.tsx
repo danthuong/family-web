@@ -15,7 +15,7 @@ export default async function EditPersonPage({ params }: PageProps<"/people/[id]
   if (!person) notFound();
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <h1 className="font-serif text-3xl font-semibold text-son">
+      <h1 className="tracking-tight text-3xl font-bold text-ink">
         {me.role === "admin" ? "Sửa thông tin" : "Đề xuất sửa"} — {person.full_name}
       </h1>
       <PersonForm isAdmin={me.role === "admin"} person={person} />

@@ -1,7 +1,11 @@
 import Link from "next/link";
+import ReactMarkdown from "react-markdown";
+
+import { Badge } from "@/components/ui/Badge";
 
 import type { components } from "@/lib/api/schema";
 import { displayValue, FIELD_LABELS } from "@/lib/person";
+import { categoryLabel, formatEventDate, isCategory } from "@/lib/posts";
 
 export type RequestDetail = components["schemas"]["RequestDetail"];
 type P = Record<string, unknown>;
@@ -112,6 +116,31 @@ export function RequestView({ r }: { r: RequestDetail }) {
       <p>
         {verb} vợ chồng: <PersonLink id={rel.partner_a_id} names={names} /> và <PersonLink id={rel.partner_b_id} names={names} />.
       </p>
+    );
+  }
+
+  if (r.kind === "post_create") {
+    return (
+      <div className="flex flex-col gap-3">
+        <p>
+          Đăng bản tin <Badge tone="neutral">{isCategory(payload.category) ? categoryLabel(payload.category) : String(payload.category)}</Badge>
+        </p>
+        <div className="rounded-2xl border border-line bg-paper p-5">
+          <p className="text-2xl font-extrabold tracking-tight">{String(payload.title ?? "")}</p>
+          {typeof payload.excerpt === "string" && payload.excerpt && <p className="mt-2 text-ink-soft">{payload.excerpt}</p>}
+          {(typeof payload.event_date === "string" || typeof payload.event_place === "string") && (
+            <p className="mt-3 text-sm text-ink-soft">
+              {typeof payload.event_date === "string" && formatEventDate(payload.event_date)}
+              {typeof payload.event_place === "string" && payload.event_place ? ` · ${payload.event_place}` : ""}
+            </p>
+          )}
+          {typeof payload.body_md === "string" && payload.body_md.trim() && (
+            <div className="prose-giapha mt-4 border-t border-line pt-2">
+              <ReactMarkdown skipHtml>{payload.body_md}</ReactMarkdown>
+            </div>
+          )}
+        </div>
+      </div>
     );
   }
 

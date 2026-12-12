@@ -19,7 +19,7 @@ export default async function DeletedPeoplePage() {
       ) : (
         <ul className="flex flex-col gap-2">
           {items.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3">
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
               <div>
                 <p className="font-semibold">
                   {p.full_name}{" "}

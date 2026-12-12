@@ -242,7 +242,7 @@ export function PersonForm({
           <p className="font-semibold text-amber-950">Có thể người này đã có trong gia phả:</p>
           <ul className="mt-3 flex flex-col gap-2">
             {candidates.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-4 py-3">
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface px-4 py-3">
                 <div>
                   <p className="font-medium">
                     {c.full_name}{" "}
@@ -409,12 +409,12 @@ function swap<T>(arr: T[], i: number, j: number): T[] {
   return out;
 }
 
-const INPUT = "w-full rounded-lg border border-line bg-white px-4 py-3 text-base focus:border-bronze focus:outline-none";
+const INPUT = "w-full rounded-lg border border-line bg-surface px-4 py-3 text-base focus:border-bronze focus:outline-none";
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <fieldset className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5">
-      <legend className="px-2 font-serif text-lg font-semibold text-son">{title}</legend>
+    <fieldset className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
+      <legend className="px-2 tracking-tight text-lg font-bold text-ink">{title}</legend>
       {hint && <p className="-mt-2 text-sm text-ink-soft">{hint}</p>}
       {children}
     </fieldset>

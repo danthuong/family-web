@@ -58,7 +58,7 @@ export default async function NewPersonPage({ searchParams }: PageProps<"/people
   const title = { root: "Thêm Thủy tổ", child_of: "Thêm con", spouse_of: "Thêm vợ/chồng", parent_of: "Thêm cha/mẹ" }[type];
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <h1 className="font-serif text-3xl font-semibold text-son">
+      <h1 className="tracking-tight text-3xl font-bold text-ink">
         {title}
         {anchor ? ` — ${anchor.full_name}` : ""}
       </h1>

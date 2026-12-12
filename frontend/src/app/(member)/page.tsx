@@ -1,84 +1,251 @@
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 
+import { EventRow, NewsCard, PostCoverFallback } from "@/components/news/NewsCard";
+import { IconArrowRight, IconIncense, IconPin, IconTree, IconUsers } from "@/components/site/Icons";
+import { ImageSlot } from "@/components/site/ImageSlot";
 import { serverApi } from "@/lib/api/server";
+import { clanDisplayName } from "@/lib/clan";
+import { categoryLabel, formatLongDate } from "@/lib/posts";
 import { getMe } from "@/lib/session";
+import { siteImage, siteImageHint } from "@/lib/siteImages";
 
 export default async function HomePage() {
   const api = await serverApi();
-  const [{ data: clan }, me] = await Promise.all([api.GET("/api/clan"), getMe()]);
+  const [{ data: clan }, me, { data: latest }, { data: upcoming }] = await Promise.all([
+    api.GET("/api/clan"),
+    getMe(),
+    api.GET("/api/posts", { params: { query: { limit: 5 } } }),
+    api.GET("/api/posts", { params: { query: { upcoming: true, limit: 4 } } }),
+  ]);
   const isAdmin = me?.role === "admin";
+  const name = clanDisplayName(clan?.name);
+  const posts = latest?.items ?? [];
+  const featured = posts[0];
+  const grid = posts.length > 1 ? posts.slice(1, 5) : posts;
+  const events = upcoming?.items ?? [];
+  const hint = (k: "hero" | "about") => (isAdmin ? siteImageHint(k) : null);
 
   return (
-    <div className="flex flex-col gap-8">
-      <section className="rounded-2xl border border-line bg-white p-8 text-center shadow-sm">
-        <p className="text-sm font-semibold tracking-widest text-bronze uppercase">Gia phả</p>
-        <h1 className="mt-2 font-serif text-4xl font-semibold text-son">{clan?.name ?? "Dòng họ của chúng ta"}</h1>
-        {clan?.intro_md ? (
-          <div className="prose-giapha mx-auto mt-4 max-w-2xl text-left text-ink-soft">
-            <ReactMarkdown skipHtml>{clan.intro_md}</ReactMarkdown>
+    <div className="flex flex-col">
+      {/* ---------- Hero ---------- */}
+      <section className="grid items-center gap-10 pt-6 pb-12 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-12">
+        <div>
+          <h1 className="text-[clamp(3rem,9vw,6.5rem)] leading-[0.95] font-extrabold tracking-[-0.045em]">{name}</h1>
+          <div className="mt-6 flex items-center gap-5">
+            <span className="text-sm font-bold tracking-[0.35em] text-ink-soft uppercase">Gia phả dòng họ</span>
+            <span className="h-px flex-1 bg-line" />
           </div>
-        ) : (
-          <p className="mx-auto mt-4 max-w-2xl text-ink-soft">
-            {isAdmin ? (
-              <>
-                Chưa có lời giới thiệu dòng họ.{" "}
-                <Link href="/admin/settings" className="font-medium text-son underline">
-                  Thêm ngay
-                </Link>
-              </>
-            ) : (
-              "Ban quản trị đang cập nhật thông tin dòng họ."
-            )}
+          <p className="mt-6 max-w-xl text-xl leading-relaxed text-ink-soft sm:text-2xl">
+            {clan?.tagline || "Nơi con cháu cùng lưu giữ cội nguồn, kết nối các thế hệ trong dòng họ."}
           </p>
+          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
+            <Link
+              href={clan?.founder_id ? "/tree" : "/people/new?type=root"}
+              className="rounded-full bg-son px-7 py-3.5 text-lg font-semibold text-on-son hover:bg-son-dark"
+            >
+              {clan?.founder_id ? "Xem cây gia phả" : isAdmin ? "Thêm Thủy tổ" : "Đề xuất Thủy tổ"}
+            </Link>
+            <Link
+              href={me?.person_id ? `/tree?root=${me.person_id}&focus=1` : "/people"}
+              className="text-lg font-medium underline decoration-line decoration-2 underline-offset-8 hover:decoration-ink"
+            >
+              {me?.person_id ? "Tôi ở đâu trong cây?" : "Tìm người trong họ"}
+            </Link>
+          </div>
+        </div>
+
+        {/* Bản tin nổi bật */}
+        {featured ? (
+          <Link href={`/news/${featured.id}`} className="group block">
+            <div className="rounded-[2rem] border border-line bg-paper-dark p-5 sm:p-7">
+              {featured.cover_url ? (
+                <ImageSlot src={featured.cover_url} alt={featured.title} className="aspect-[16/10] rounded-2xl" />
+              ) : (
+                <PostCoverFallback post={featured} className="aspect-[16/10] rounded-2xl" />
+              )}
+            </div>
+            <p className="mt-5 text-sm font-medium text-ink-soft">
+              {categoryLabel(featured.category)} · {formatLongDate(featured.published_at)}
+            </p>
+            <p className="mt-2 text-2xl leading-snug font-extrabold tracking-tight group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4 sm:text-3xl">
+              {featured.title}
+            </p>
+            {featured.excerpt && <p className="mt-2 line-clamp-2 text-ink-soft">{featured.excerpt}</p>}
+          </Link>
+        ) : (
+          <div className="flex aspect-[4/3] flex-col items-center justify-center gap-4 rounded-[2rem] border border-dashed border-line bg-paper-dark p-8 text-center">
+            <p className="text-2xl font-extrabold tracking-tight">Chưa có bản tin nào</p>
+            <p className="max-w-sm text-ink-soft">Thông báo họp họ, giỗ tổ, tin vui tin buồn trong họ sẽ hiện ở đây.</p>
+            <Link href="/news/new" className="rounded-full bg-son px-5 py-2.5 font-semibold text-on-son hover:bg-son-dark">
+              {isAdmin ? "Đăng bản tin đầu tiên" : "Gửi bản tin"}
+            </Link>
+          </div>
         )}
-        {clan?.ancestral_hall_address && <p className="mt-4 text-ink">Nhà thờ họ: {clan.ancestral_hall_address}</p>}
       </section>
 
-      {clan && clan.person_count > 0 ? (
-        <section className="grid gap-4 sm:grid-cols-3">
-          <Stat label="Người trong gia phả" value={clan.person_count} />
-          <Stat label="Đang sống" value={clan.living_count} />
-          <Stat label="Số đời" value={clan.generation_count} />
-        </section>
-      ) : null}
+      <ImageSlot
+        src={siteImage("hero")}
+        alt={`Quê hương ${name}`}
+        label="Ảnh nhà thờ họ / quê hương"
+        hint={hint("hero")}
+        className="aspect-[16/9] rounded-[2rem] sm:aspect-[8/3]"
+      />
 
-      <section className="flex flex-wrap justify-center gap-3">
-        {clan?.founder_id ? (
-          <>
-            <Link href="/tree" className="rounded-lg bg-son px-6 py-3 font-semibold text-white hover:bg-son-dark">
-              Xem cây gia phả
-            </Link>
-            {me?.person_id && (
-              <Link href={`/tree?root=${me.person_id}&focus=1`} className="rounded-lg border border-line bg-white px-6 py-3 font-semibold hover:bg-paper-dark">
-                Tôi ở đâu trong cây?
-              </Link>
-            )}
-            <Link href={`/people/${clan.founder_id}`} className="rounded-lg border border-line bg-white px-6 py-3 font-semibold hover:bg-paper-dark">
-              Hồ sơ Thủy tổ
-            </Link>
-            <Link href="/people" className="rounded-lg border border-line bg-white px-6 py-3 font-semibold hover:bg-paper-dark">
-              Tìm người
-            </Link>
-          </>
-        ) : (
-          <div className="w-full rounded-2xl border border-dashed border-line p-8 text-center text-ink-soft">
-            <p>Cây gia phả chưa có ai.</p>
-            <Link href="/people/new?type=root" className="mt-4 inline-block rounded-lg bg-son px-6 py-3 font-semibold text-white hover:bg-son-dark">
-              {isAdmin ? "Thêm Thủy tổ" : "Đề xuất Thủy tổ"}
-            </Link>
+      {/* ---------- Về dòng họ ---------- */}
+      <section className="grid gap-12 py-24 lg:grid-cols-2 lg:gap-16">
+        <div>
+          <h2 className="text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl">Về dòng họ</h2>
+          <ImageSlot
+            src={siteImage("about")}
+            alt="Ảnh giới thiệu dòng họ"
+            label="Ảnh giới thiệu (bàn thờ tổ, gia phả cổ, họp họ…)"
+            hint={hint("about")}
+            className="mt-8 aspect-[4/3] rounded-3xl border border-line"
+          />
+          <div className="mt-8 flex items-start gap-6 border-t border-line pt-8">
+            <p className="text-6xl font-extralight tracking-tight tabular-nums">{clan?.generation_count || "—"}</p>
+            <div>
+              <p className="text-xl font-bold">đời được ghi trong gia phả</p>
+              <p className="mt-1 text-ink-soft">{clan?.origin_place ? `Quê gốc: ${clan.origin_place}` : "Quê gốc: chưa cập nhật"}</p>
+            </div>
           </div>
+        </div>
+        <div>
+          {clan?.intro_md ? (
+            <div className="prose-giapha text-xl leading-relaxed sm:text-2xl sm:leading-relaxed">
+              <ReactMarkdown skipHtml>{clan.intro_md}</ReactMarkdown>
+            </div>
+          ) : (
+            <p className="text-2xl leading-relaxed text-ink-soft">
+              {isAdmin ? (
+                <>
+                  Chưa có lời giới thiệu dòng họ.{" "}
+                  <Link href="/admin/settings" className="font-semibold text-son underline underline-offset-4">
+                    Viết lời giới thiệu
+                  </Link>
+                </>
+              ) : (
+                "Ban quản trị đang cập nhật lời giới thiệu dòng họ."
+              )}
+            </p>
+          )}
+          <p className="mt-10 font-bold">Thông tin dòng họ</p>
+          <ul className="mt-4 divide-y divide-line border-y border-line">
+            <InfoRow icon={<IconTree />} title="Thủy tổ">
+              {clan?.founder_id ? (
+                <Link href={`/people/${clan.founder_id}`} className="underline underline-offset-4">
+                  Xem hồ sơ Thủy tổ
+                </Link>
+              ) : (
+                "Chưa có trong cây"
+              )}
+            </InfoRow>
+            <InfoRow icon={<IconIncense />} title="Ngày giỗ tổ">
+              {clan?.ancestor_memorial || "Chưa cập nhật"}
+            </InfoRow>
+            <InfoRow icon={<IconPin />} title="Nhà thờ họ">
+              {clan?.ancestral_hall_address || "Chưa cập nhật"}
+            </InfoRow>
+            <InfoRow icon={<IconUsers />} title="Thành viên tham gia">
+              {clan?.member_count ?? 0} người đã có tài khoản trên trang gia phả
+            </InfoRow>
+          </ul>
+          {isAdmin && (
+            <Link href="/admin/settings" className="mt-4 inline-block text-sm font-medium text-son underline underline-offset-4">
+              Sửa thông tin dòng họ
+            </Link>
+          )}
+        </div>
+      </section>
+
+      {/* ---------- Bản tin ---------- */}
+      <section className="full-bleed bg-paper-dark py-24">
+        <div className="mx-auto max-w-6xl px-5">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <div>
+              <h2 className="text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl">Bản tin dòng họ</h2>
+              <p className="mt-3 text-xl text-ink-soft">Thông báo, sự kiện, tin vui tin buồn trong họ.</p>
+            </div>
+            <div className="flex gap-3">
+              <Link href="/news/new" className="rounded-full border border-line bg-surface px-5 py-2.5 font-semibold hover:bg-paper">
+                {isAdmin ? "Đăng bản tin" : "Gửi bản tin"}
+              </Link>
+              <Link href="/news" className="flex items-center gap-2 rounded-full bg-son px-5 py-2.5 font-semibold text-on-son hover:bg-son-dark">
+                Tất cả <IconArrowRight size={18} />
+              </Link>
+            </div>
+          </div>
+          {grid.length > 0 ? (
+            <div className="mt-12 grid gap-6 md:grid-cols-2">
+              {grid.map((p) => (
+                <NewsCard key={p.id} post={p} />
+              ))}
+            </div>
+          ) : (
+            <p className="mt-12 rounded-3xl border border-dashed border-line bg-surface p-10 text-center text-lg text-ink-soft">
+              Chưa có bản tin nào.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* ---------- Con số ---------- */}
+      <section className="full-bleed bg-band py-24 text-on-band">
+        <div className="mx-auto max-w-6xl px-5 text-center">
+          <h2 className="text-4xl font-extrabold tracking-[-0.04em] sm:text-6xl">Dòng họ qua những con số</h2>
+          <p className="mx-auto mt-4 max-w-xl text-lg text-on-band-soft">
+            Mỗi con số là công sức của con cháu cùng nhau ghi chép, bổ sung gia phả.
+          </p>
+          <div className="mt-14 grid gap-10 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-on-band/15">
+            <Stat label="Người trong gia phả" value={clan?.person_count ?? 0} />
+            <Stat label="Đời được ghi lại" value={clan?.generation_count ?? 0} />
+            <Stat label="Con cháu tham gia" value={clan?.member_count ?? 0} />
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- Sự kiện sắp tới ---------- */}
+      <section className="pt-24">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h2 className="text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl">Sự kiện sắp tới</h2>
+          <Link href="/news?category=event" className="flex items-center gap-2 rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark">
+            Tất cả sự kiện <IconArrowRight size={18} />
+          </Link>
+        </div>
+        {events.length > 0 ? (
+          <ul className="mt-10 border-t border-line">
+            {events.map((p) => (
+              <EventRow key={p.id} post={p} />
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-10 border-y border-line py-10 text-lg text-ink-soft">
+            Chưa có sự kiện nào sắp diễn ra. Khi đăng bản tin, chọn ngày diễn ra để sự kiện hiện ở đây.
+          </p>
         )}
       </section>
     </div>
   );
 }
 
+function InfoRow({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  return (
+    <li className="flex gap-4 py-5">
+      <span className="mt-0.5 text-ink-soft">{icon}</span>
+      <div>
+        <p className="text-lg font-bold">{title}</p>
+        <div className="mt-1 text-ink-soft">{children}</div>
+      </div>
+    </li>
+  );
+}
+
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-2xl border border-line bg-white p-6 text-center">
-      <p className="font-serif text-4xl font-semibold text-son">{value.toLocaleString("vi-VN")}</p>
-      <p className="mt-1 text-ink-soft">{label}</p>
+    <div className="px-6">
+      <p className="text-xl font-bold">{label}</p>
+      <p className="mt-2 text-7xl font-extralight tracking-tight tabular-nums sm:text-8xl">{value.toLocaleString("vi-VN")}</p>
     </div>
   );
 }

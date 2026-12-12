@@ -44,6 +44,8 @@ def to_out(row: Any) -> RequestOut:
     name = target
     if req.kind == RequestKind.PERSON_CREATE:
         name = req.payload.get("person", {}).get("full_name")
+    elif req.kind == RequestKind.POST_CREATE:
+        name = req.payload.get("title")
     return RequestOut(
         id=req.id,
         kind=req.kind,

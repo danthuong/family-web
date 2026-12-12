@@ -31,6 +31,13 @@ class ClanSettings(Base):
     name: Mapped[str] = mapped_column(String(200))
     intro_md: Mapped[str | None] = mapped_column(Text)
     ancestral_hall_address: Mapped[str | None] = mapped_column(Text)
+    tagline: Mapped[str | None] = mapped_column(String(200))  # vd. "Uống nước nhớ nguồn"
+    origin_place: Mapped[str | None] = mapped_column(Text)  # quê gốc
+    ancestor_memorial: Mapped[str | None] = mapped_column(
+        String(200)
+    )  # vd. "Mùng 10 tháng 3 âm lịch"
+    contact_name: Mapped[str | None] = mapped_column(String(200))  # trưởng họ / người liên hệ
+    contact_phone: Mapped[str | None] = mapped_column(String(50))
     founder_person_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("persons.id", ondelete="SET NULL")
     )

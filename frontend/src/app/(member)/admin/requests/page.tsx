@@ -25,7 +25,7 @@ export default async function AdminRequestsPage({ searchParams }: PageProps<"/ad
           <Link
             key={t.key}
             href={`/admin/requests?status=${t.key}`}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium ${status === t.key ? "bg-son text-white" : "border border-line bg-white"}`}
+            className={`rounded-full px-4 py-1.5 text-sm font-medium ${status === t.key ? "bg-son text-on-son" : "border border-line bg-surface"}`}
           >
             {t.label}
           </Link>
@@ -40,7 +40,7 @@ export default async function AdminRequestsPage({ searchParams }: PageProps<"/ad
         <ul className="flex flex-col gap-2">
           {items.map((r) => (
             <li key={r.id}>
-              <Link href={`/admin/requests/${r.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3 hover:border-bronze">
+              <Link href={`/admin/requests/${r.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 hover:border-bronze">
                 <div>
                   <p className="font-semibold">{r.target_name ?? "—"}</p>
                   <p className="text-sm text-ink-soft">

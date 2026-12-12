@@ -44,7 +44,7 @@ export default async function TreePage({ searchParams }: PageProps<"/tree">) {
     return (
       <div className="rounded-2xl border border-dashed border-line p-10 text-center text-ink-soft">
         <p>Cây gia phả chưa có ai.</p>
-        <Link href="/people/new?type=root" className="mt-4 inline-block rounded-lg bg-son px-6 py-3 font-semibold text-white">
+        <Link href="/people/new?type=root" className="mt-4 inline-block rounded-full bg-son px-6 py-3 font-semibold text-on-son">
           {me.role === "admin" ? "Thêm Thủy tổ" : "Đề xuất Thủy tổ"}
         </Link>
       </div>
@@ -56,7 +56,7 @@ export default async function TreePage({ searchParams }: PageProps<"/tree">) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-serif text-3xl font-semibold text-son">
+          <h1 className="tracking-tight text-3xl font-bold text-ink">
             {direction === "up" ? "Tổ tiên của " : "Cây gia phả"}
             {direction === "up" && rootPerson?.full_name}
           </h1>
@@ -66,16 +66,16 @@ export default async function TreePage({ searchParams }: PageProps<"/tree">) {
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
           {(requested || direction === "up") && (
-            <Link href="/tree" className="rounded-lg border border-line bg-white px-3 py-2 hover:bg-paper-dark">
+            <Link href="/tree" className="rounded-lg border border-line bg-surface px-3 py-2 hover:bg-paper-dark">
               Về Thủy tổ
             </Link>
           )}
           {me.person_id && (
-            <Link href={`/tree?root=${me.person_id}&focus=1`} className="rounded-lg border border-line bg-white px-3 py-2 hover:bg-paper-dark">
+            <Link href={`/tree?root=${me.person_id}&focus=1`} className="rounded-lg border border-line bg-surface px-3 py-2 hover:bg-paper-dark">
               Tôi ở đâu?
             </Link>
           )}
-          <Link href={`/people${rootPerson?.generation ? `?gen=${rootPerson.generation}` : ""}`} className="rounded-lg border border-line bg-white px-3 py-2 hover:bg-paper-dark">
+          <Link href={`/people${rootPerson?.generation ? `?gen=${rootPerson.generation}` : ""}`} className="rounded-lg border border-line bg-surface px-3 py-2 hover:bg-paper-dark">
             Xem dạng danh sách theo đời
           </Link>
         </div>

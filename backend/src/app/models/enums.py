@@ -72,6 +72,7 @@ class RequestKind(StrEnum):
     RELATION_DELETE = "relation_delete"
     MEDIA_UPLOAD = "media_upload"
     PERSON_MERGE = "person_merge"
+    POST_CREATE = "post_create"
 
 
 class RequestStatus(StrEnum):
@@ -80,3 +81,13 @@ class RequestStatus(StrEnum):
     REJECTED = "rejected"
     WITHDRAWN = "withdrawn"
     SUPERSEDED = "superseded"
+
+
+class PostCategory(StrEnum):
+    ANNOUNCEMENT = "announcement"  # Thông báo
+    EVENT = "event"  # Sự kiện, giỗ chạp, họp họ
+    NEWS = "news"  # Tin tức
+    CELEBRATION = "celebration"  # Tin vui: cưới hỏi, sinh con, thành đạt
+    OBITUARY = "obituary"  # Tin buồn
+    DONATION = "donation"  # Công đức, quỹ họ
+    EDUCATION = "education"  # Khuyến học

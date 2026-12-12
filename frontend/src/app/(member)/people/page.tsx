@@ -32,7 +32,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/people">)
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-serif text-3xl font-semibold text-son">Thành viên</h1>
+        <h1 className="tracking-tight text-3xl font-bold text-ink">Thành viên</h1>
         {clan && !clan.founder_id && (
           <Link href="/people/new?type=root" className="font-medium text-son hover:underline">
             + Thêm Thủy tổ
@@ -45,21 +45,21 @@ export default async function PeoplePage({ searchParams }: PageProps<"/people">)
           name="q"
           defaultValue={q}
           placeholder="Tìm theo tên (gõ không dấu cũng được)…"
-          className="min-w-64 flex-1 rounded-lg border border-line bg-white px-4 py-3"
+          className="min-w-64 flex-1 rounded-lg border border-line bg-surface px-4 py-3"
           maxLength={100}
         />
         {gen && <input type="hidden" name="gen" value={gen} />}
-        <button className="rounded-lg bg-son px-5 font-semibold text-white hover:bg-son-dark">Tìm</button>
+        <button className="rounded-full bg-son px-5 font-semibold text-on-son hover:bg-son-dark">Tìm</button>
       </form>
 
       {clan && clan.generation_count > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-ink-soft">Theo đời:</span>
-          <Link href={link({ gen: undefined })} className={`rounded-full px-3 py-1 text-sm ${!gen ? "bg-son text-white" : "bg-white border border-line"}`}>
+          <Link href={link({ gen: undefined })} className={`rounded-full px-3 py-1 text-sm ${!gen ? "bg-son text-on-son" : "bg-surface border border-line"}`}>
             Tất cả
           </Link>
           {Array.from({ length: clan.generation_count }, (_, i) => i + 1).map((g) => (
-            <Link key={g} href={link({ gen: g })} className={`rounded-full px-3 py-1 text-sm ${gen === g ? "bg-son text-white" : "bg-white border border-line"}`}>
+            <Link key={g} href={link({ gen: g })} className={`rounded-full px-3 py-1 text-sm ${gen === g ? "bg-son text-on-son" : "bg-surface border border-line"}`}>
               {g}
             </Link>
           ))}

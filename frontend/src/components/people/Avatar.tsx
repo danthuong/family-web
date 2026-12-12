@@ -33,7 +33,7 @@ export function Avatar({
         : "bg-paper-dark text-ink-soft";
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-full font-serif font-semibold ${tone}`}
+      className={`flex shrink-0 items-center justify-center rounded-full tracking-tight font-bold ${tone}`}
       style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
       {initial}

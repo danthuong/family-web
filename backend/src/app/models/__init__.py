@@ -1,6 +1,14 @@
 """Import mọi model để chúng được đăng ký vào Base.metadata (Alembic autogenerate cần)."""
 
-from app.models.content import AuditLog, ChangeRequest, Job, Media, MediaPerson, Notification
+from app.models.content import (
+    AuditLog,
+    ChangeRequest,
+    Job,
+    Media,
+    MediaPerson,
+    Notification,
+    Post,
+)
 from app.models.person import (
     Branch,
     ClanSettings,
@@ -26,6 +34,7 @@ __all__ = [
     "Person",
     "PersonDescription",
     "PersonEducation",
+    "Post",
     "RateLimitBucket",
     "Union",
     "User",

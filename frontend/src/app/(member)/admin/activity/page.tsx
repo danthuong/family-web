@@ -39,6 +39,10 @@ const LABELS: Record<string, string> = {
   "auth.totp_enabled": "bật xác thực 2 lớp",
   "auth.totp_disabled": "tắt xác thực 2 lớp",
   "auth.mfa_failed": "nhập sai mã 2FA",
+  "post.created": "lưu nháp bản tin",
+  "post.published": "đăng bản tin",
+  "post.updated": "sửa bản tin",
+  "post.deleted": "xoá bản tin",
   "security.read_rate_exceeded": "⚠ tải dữ liệu bất thường",
   "security.auto_suspended": "⚠ tự động khoá tài khoản",
 };
@@ -48,6 +52,7 @@ const ENTITIES = [
   { key: "relation", label: "Quan hệ" },
   { key: "request", label: "Đề xuất" },
   { key: "user", label: "Tài khoản" },
+  { key: "post", label: "Bản tin" },
   { key: "auth", label: "Đăng nhập" },
 ];
 
@@ -73,6 +78,10 @@ function subject(a: Activity) {
   const name = a.target_name ?? ((after?.full_name ?? before?.full_name) as string | undefined);
   if (a.entity === "person" && a.entity_id)
     return <Link href={`/people/${a.entity_id}`} className="text-son hover:underline">{name ?? "hồ sơ"}</Link>;
+  if (a.entity === "post" && a.entity_id) {
+    const title = (after?.title ?? before?.title) as string | undefined;
+    return <Link href={`/news/${a.entity_id}`} className="text-son hover:underline">{title ?? "bản tin"}</Link>;
+  }
   if (a.entity === "request" && a.entity_id)
     return <Link href={`/admin/requests/${a.entity_id}`} className="text-son hover:underline">xem đề xuất</Link>;
   if (!name || (a.entity === "user" && name === a.actor_name)) return null; // tự làm cho tài khoản mình
@@ -94,12 +103,12 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/a
       <p className="text-ink-soft">Nhật ký ghi lại mọi thay đổi và ai đã làm. Không ai sửa hay xoá được nhật ký này, kể cả quản trị viên.</p>
       <div className="flex flex-wrap gap-2">
         {ENTITIES.map((e) => (
-          <Link key={e.key} href={e.key ? `/admin/activity?entity=${e.key}` : "/admin/activity"} className={`rounded-full px-4 py-1.5 text-sm font-medium ${entity === e.key ? "bg-son text-white" : "border border-line bg-white"}`}>
+          <Link key={e.key} href={e.key ? `/admin/activity?entity=${e.key}` : "/admin/activity"} className={`rounded-full px-4 py-1.5 text-sm font-medium ${entity === e.key ? "bg-son text-on-son" : "border border-line bg-surface"}`}>
             {e.label}
           </Link>
         ))}
       </div>
-      <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
+      <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
         {items.map((a) => (
           <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3">
             <p>

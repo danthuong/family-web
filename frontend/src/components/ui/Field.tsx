@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 const INPUT =
-  "w-full rounded-lg border border-line bg-white px-4 py-3 text-base text-ink placeholder:text-ink-soft/60 focus:border-bronze focus:outline-none";
+  "w-full rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink placeholder:text-ink-soft/60 focus:border-ink-soft focus:ring-4 focus:ring-bronze/20 focus:outline-none";
 
 export function Field({
   label,

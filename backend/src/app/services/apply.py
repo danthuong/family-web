@@ -31,6 +31,7 @@ from app.schemas.person import (
     RelationPayload,
     UnionRel,
 )
+from app.schemas.post import PostCreatePayload
 from app.services import people
 from app.services.audit import audit
 
@@ -602,6 +603,32 @@ async def _merge(
     return keep.id
 
 
+async def _post_create(
+    db: AsyncSession, req: ChangeRequest, actor_id: uuid.UUID, ip: str | None
+) -> None:
+    from app.models import Post, User
+    from app.services import posts
+
+    data = PostCreatePayload.model_validate(req.payload)
+    post = Post(author_id=req.submitted_by, approved_by=actor_id, **data.model_dump())
+    db.add(post)
+    await db.flush()
+    actor = await db.get(User, actor_id)
+    if actor is None:
+        raise ApplyError("Không tìm thấy người duyệt.")
+    await posts.publish(db, post, actor=actor, notify=True)
+    audit(
+        db,
+        action="post.published",
+        entity="post",
+        entity_id=post.id,
+        actor_id=actor_id,
+        after=posts.snapshot(post),
+        request_id=req.id,
+        ip=ip,
+    )
+
+
 async def apply_request(
     db: AsyncSession, req: ChangeRequest, *, actor_id: uuid.UUID, ip: str | None
 ) -> uuid.UUID | None:
@@ -615,4 +642,7 @@ async def apply_request(
         return await _relation(db, req, actor_id, ip)
     if req.kind == RequestKind.PERSON_MERGE:
         return await _merge(db, req, actor_id, ip)
+    if req.kind == RequestKind.POST_CREATE:
+        await _post_create(db, req, actor_id, ip)
+        return None
     raise ApplyError(f"Loại đề xuất chưa hỗ trợ: {req.kind}")

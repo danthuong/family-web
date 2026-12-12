@@ -10,7 +10,7 @@ export default async function MyRequestsPage() {
   const items = data?.items ?? [];
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="font-serif text-3xl font-semibold text-son">Đề xuất của tôi</h1>
+      <h1 className="tracking-tight text-3xl font-bold text-ink">Đề xuất của tôi</h1>
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line p-8 text-center text-ink-soft">
           Bạn chưa gửi đề xuất nào. Mở hồ sơ một người trong{" "}
@@ -23,7 +23,7 @@ export default async function MyRequestsPage() {
         <ul className="flex flex-col gap-2">
           {items.map((r) => (
             <li key={r.id}>
-              <Link href={`/requests/${r.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3 hover:border-bronze">
+              <Link href={`/requests/${r.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 hover:border-bronze">
                 <div>
                   <p className="font-semibold">{r.target_name ?? "—"}</p>
                   <p className="text-sm text-ink-soft">{formatDateTime(r.submitted_at)}</p>
