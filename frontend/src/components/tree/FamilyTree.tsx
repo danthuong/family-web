@@ -17,13 +17,13 @@ import {
 } from "@xyflow/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useState } from "react";
 
 import { Avatar } from "@/components/people/Avatar";
 import { PersonPicker } from "@/components/people/PersonPicker";
 import { api } from "@/lib/api/client";
 import { lifespan } from "@/lib/person";
-import { CARD_H, CARD_W, layoutTree, mergeTree, type TreeData, type TreeNode } from "@/lib/treeLayout";
+import { CARD_H, CARD_W, COUPLE_GAP, layoutTree, mergeTree, type TreeData, type TreeNode } from "@/lib/treeLayout";
 
 type UnitData = {
   people: TreeNode[];
@@ -45,28 +45,48 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
   return (
     <div className="flex flex-col items-center">
       <Handle type="target" position={Position.Top} className="!opacity-0" isConnectable={false} />
-      <div className="flex gap-2.5">
+      <div className="flex items-center">
         {people.map((p, i) => {
           const selected = data.selectedId === p.id;
           const focus = data.focusId === p.id;
+          const inClan = i === 0;
           return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => data.onSelect(p.id)}
-              style={{ width: CARD_W, height: CARD_H }}
-              className={`flex items-center gap-2 rounded-xl border-2 bg-white px-2.5 text-left shadow-sm transition-colors ${
-                selected ? "border-son" : focus ? "border-bronze" : i === 0 ? "border-line hover:border-bronze" : "border-dashed border-line hover:border-bronze"
-              } ${p.is_living ? "" : "bg-paper"}`}
-            >
-              <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={40} />
-              <span className="min-w-0">
-                <span className="line-clamp-2 text-[15px] leading-tight font-semibold">{p.full_name}</span>
-                <span className="block truncate text-xs text-ink-soft">
-                  {[p.generation ? `Đời ${p.generation}` : null, lifespan(p) || null].filter(Boolean).join(" · ")}
+            <Fragment key={p.id}>
+              {i > 0 && (
+                <span aria-hidden className="relative flex items-center justify-center" style={{ width: COUPLE_GAP }}>
+                  <span className="absolute inset-x-0 h-0.5 bg-bronze/70" />
+                  <span className="relative text-[13px] leading-none text-son">♥</span>
                 </span>
-              </span>
-            </button>
+              )}
+              <button
+                type="button"
+                onClick={() => data.onSelect(p.id)}
+                style={{ width: CARD_W, height: CARD_H }}
+                title={inClan ? undefined : "Vợ/chồng"}
+                className={`relative flex items-center gap-2.5 overflow-hidden rounded-xl border pr-2.5 pl-3.5 text-left shadow-[0_1px_3px_rgba(43,33,24,0.10)] transition hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(43,33,24,0.14)] ${
+                  p.is_living ? "bg-white" : "bg-[#f6f0e4]"
+                } ${
+                  selected
+                    ? "border-son ring-2 ring-son/60"
+                    : focus
+                      ? "border-bronze ring-2 ring-bronze/60"
+                      : inClan
+                        ? "border-line"
+                        : "border-dashed border-bronze/70"
+                }`}
+              >
+                <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${inClan ? "bg-son" : "bg-bronze/50"}`} />
+                <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={42} />
+                <span className="min-w-0">
+                  <span className={`line-clamp-2 text-[15px] leading-tight font-semibold ${p.is_living ? "text-ink" : "text-ink-soft"}`}>
+                    {p.full_name}
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-ink-soft">
+                    {[p.generation ? `Đời ${p.generation}` : null, lifespan(p) || null].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+              </button>
+            </Fragment>
           );
         })}
       </div>
@@ -82,15 +102,27 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
               {loading ? "Đang tải…" : `+${hidden} con`}
             </button>
           )}
-          {loadedChildren > 0 && (
-            <button
-              type="button"
-              onClick={() => data.onToggle(id)}
-              className="rounded-full border border-line bg-white px-3 py-0.5 text-xs font-medium hover:bg-paper-dark"
-            >
-              {collapsed ? `Mở nhánh (${loadedChildren + hidden})` : "Thu gọn"}
-            </button>
-          )}
+          {loadedChildren > 0 &&
+            (collapsed ? (
+              <button
+                type="button"
+                onClick={() => data.onToggle(id)}
+                title="Mở nhánh"
+                className="rounded-full border border-bronze bg-white px-2.5 py-0.5 text-xs font-semibold text-wood hover:bg-paper-dark"
+              >
+                +{loadedChildren + hidden}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => data.onToggle(id)}
+                title="Thu gọn nhánh"
+                aria-label="Thu gọn nhánh"
+                className="flex size-5 items-center justify-center rounded-full border border-line bg-white text-sm leading-none text-ink-soft opacity-80 hover:border-bronze hover:text-ink hover:opacity-100"
+              >
+                −
+              </button>
+            ))}
         </div>
       )}
       <Handle type="source" position={Position.Bottom} className="!opacity-0" isConnectable={false} />
@@ -170,7 +202,8 @@ function Tree({
       source: l.from,
       target: l.to,
       type: "smoothstep",
-      style: { stroke: "var(--color-wood)", strokeWidth: 1.5, strokeDasharray: l.kind === "biological" ? undefined : "6 4" },
+      pathOptions: { borderRadius: 14 },
+      style: { stroke: "var(--color-wood)", strokeOpacity: 0.7, strokeWidth: 2, strokeDasharray: l.kind === "biological" ? undefined : "6 4" },
     }));
     return { nodes, edges, byId };
   }, [data, rootId, direction, collapsed, loading, selectedId, focusId, expand, toggle]);
@@ -189,8 +222,10 @@ function Tree({
   const selected = selectedId ? byId.get(selectedId) : null;
 
   return (
-    <div className="relative h-[calc(100dvh-14rem)] min-h-[480px] overflow-hidden rounded-2xl border border-line bg-paper">
+    <div className="giapha-tree relative h-[calc(100dvh-14rem)] min-h-[480px] overflow-hidden rounded-2xl border border-line bg-paper">
       <ReactFlow
+        // Luôn dùng tông sáng của trang, không theo chế độ tối của hệ điều hành.
+        className="light"
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -206,9 +241,16 @@ function Tree({
         onlyRenderVisibleElements
         proOptions={{ hideAttribution: true }}
       >
-        <Background gap={24} color="var(--color-line)" />
+        <Background gap={22} size={1.6} color="#d9cbb3" />
         <Controls showInteractive={false} />
-        <MiniMap pannable zoomable nodeColor="var(--color-bronze)" className="!hidden sm:!block" />
+        <MiniMap
+          pannable
+          zoomable
+          nodeColor="#c9ad80"
+          nodeBorderRadius={6}
+          maskColor="rgba(251, 247, 239, 0.65)"
+          className="!hidden sm:!block"
+        />
       </ReactFlow>
 
       {error && (

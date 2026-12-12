@@ -17,6 +17,8 @@
 }
 
 html {
+  /* Web chỉ có tông sáng: không để trình duyệt/thư viện tự đổi sang tối theo hệ điều hành. */
+  color-scheme: light;
   /* Chữ mặc định to hơn một chút cho người lớn tuổi. */
   font-size: 17px;
 }
@@ -39,3 +41,31 @@ body {
 .prose-giapha h1 { font-size: 1.4em; } .prose-giapha h2 { font-size: 1.25em; } .prose-giapha h3 { font-size: 1.1em; }
 .prose-giapha a { color: var(--color-son); text-decoration: underline; }
 .prose-giapha blockquote { border-left: 3px solid var(--color-line); padding-left: 1em; font-style: italic; }
+
+/* Cây gia phả (React Flow) — cùng tông giấy kem của trang. */
+.giapha-tree .react-flow {
+  color-scheme: light;
+  --xy-background-color: var(--color-paper);
+  --xy-edge-stroke: var(--color-wood);
+  --xy-minimap-background-color: #fffdf8;
+  --xy-controls-button-background-color: #fff;
+  --xy-controls-button-background-color-hover: var(--color-paper-dark);
+  --xy-controls-button-color: var(--color-ink);
+  --xy-controls-button-border-color: var(--color-line);
+}
+.giapha-tree .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 8px rgba(43, 33, 24, 0.08);
+}
+.giapha-tree .react-flow__controls-button {
+  width: 34px;
+  height: 34px;
+}
+.giapha-tree .react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 8px rgba(43, 33, 24, 0.08);
+}

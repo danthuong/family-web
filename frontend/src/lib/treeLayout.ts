@@ -5,10 +5,10 @@ export type TreeEdge = components["schemas"]["TreeEdge"];
 export type TreeUnion = components["schemas"]["TreeUnion"];
 export type TreeData = { persons: TreeNode[]; parent_child: TreeEdge[]; unions: TreeUnion[] };
 
-export const CARD_W = 184;
+export const CARD_W = 200;
 export const CARD_H = 84;
-const COUPLE_GAP = 10;
-const SIBLING_GAP = 28;
+export const COUPLE_GAP = 28;
+const SIBLING_GAP = 40;
 export const LEVEL_H = 170;
 
 export type Unit = {

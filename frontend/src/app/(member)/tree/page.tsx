@@ -82,8 +82,8 @@ export default async function TreePage({ searchParams }: PageProps<"/tree">) {
       </div>
       <FamilyTree initial={data} rootId={data.root_id} direction={direction} focusId={focus} isAdmin={me.role === "admin"} />
       <p className="text-sm text-ink-soft">
-        Kéo để di chuyển, cuộn hoặc chụm hai ngón để phóng to. Bấm vào một người để xem nhanh; nút “+N con” để tải thêm nhánh.
-        Viền nét đứt là vợ/chồng; đường nét đứt là con nuôi/con riêng.
+        Kéo để di chuyển, cuộn hoặc chụm hai ngón để phóng to. Bấm vào một người để xem nhanh; nút “+N con” để tải thêm nhánh, nút “−” để thu gọn.
+        Thẻ viền đỏ bên trái là người trong họ, thẻ viền nét đứt là vợ/chồng; đường nối nét đứt là con nuôi/con riêng.
       </p>
     </div>
   );
