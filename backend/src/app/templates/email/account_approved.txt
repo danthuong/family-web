@@ -1,0 +1,6 @@
+Chào {{ full_name }},
+
+Tài khoản của bạn trên trang gia phả dòng họ đã được ban quản trị duyệt.
+Bạn có thể đăng nhập và xem gia phả tại:
+
+{{ app_url }}/login

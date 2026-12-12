@@ -1,0 +1,68 @@
+import uuid
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.core.security import PASSWORD_MAX
+from app.models.enums import UserRole, UserStatus
+
+
+class StrictModel(BaseModel):
+    """Không nhận trường lạ; tự cắt khoảng trắng đầu/cuối chuỗi."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class RegisterIn(StrictModel):
+    email: EmailStr = Field(max_length=254)
+    # Không strip mật khẩu: độ dài được kiểm tra lại trong password_problem().
+    password: str = Field(max_length=PASSWORD_MAX)
+    full_name: str = Field(min_length=2, max_length=200)
+
+    @field_validator("email")
+    @classmethod
+    def lower_email(cls, v: str) -> str:
+        return v.lower()
+
+
+class LoginIn(StrictModel):
+    email: EmailStr = Field(max_length=254)
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+
+
+class TokenIn(StrictModel):
+    token: str = Field(min_length=10, max_length=100)
+
+
+class EmailIn(StrictModel):
+    email: EmailStr = Field(max_length=254)
+
+
+class ResetPasswordIn(StrictModel):
+    token: str = Field(min_length=10, max_length=100)
+    password: str = Field(max_length=PASSWORD_MAX)
+
+
+class ChangePasswordIn(StrictModel):
+    current_password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+    new_password: str = Field(max_length=PASSWORD_MAX)
+
+
+class ClaimIn(StrictModel):
+    claim_note: str = Field(min_length=3, max_length=1000)
+
+
+class MeOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    full_name: str
+    role: UserRole
+    status: UserStatus
+    email_verified: bool
+    is_member: bool
+    person_id: uuid.UUID | None
+    claim_note: str | None
+    totp_enabled: bool
+
+
+class MessageOut(BaseModel):
+    message: str

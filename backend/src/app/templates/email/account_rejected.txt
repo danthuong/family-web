@@ -1,0 +1,7 @@
+Chào {{ full_name }},
+
+Ban quản trị dòng họ chưa thể duyệt tài khoản của bạn trên trang gia phả.
+{% if note %}
+Lý do: {{ note }}
+{% endif %}
+Nếu bạn nghĩ đây là nhầm lẫn, hãy liên hệ trực tiếp với ban quản trị dòng họ.

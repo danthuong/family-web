@@ -1,0 +1,7 @@
+Chào {{ full_name }},
+
+Có người vừa thử đăng ký tài khoản mới bằng email này, nhưng email đã có tài khoản.
+
+- Nếu đó là bạn: hãy đăng nhập tại {{ app_url }}/login
+- Nếu quên mật khẩu: đặt lại tại {{ app_url }}/forgot-password
+- Nếu không phải bạn: bạn không cần làm gì, tài khoản của bạn vẫn an toàn.

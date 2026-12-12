@@ -1,0 +1,10 @@
+Chào {{ full_name }},
+
+Cảm ơn bạn đã đăng ký tài khoản trên trang gia phả dòng họ.
+Bấm vào link dưới đây để xác thực email (link có hiệu lực trong {{ ttl_hours }} giờ):
+
+{{ app_url }}/verify-email?token={{ token }}
+
+Sau khi xác thực, tài khoản của bạn sẽ được ban quản trị dòng họ xem xét và duyệt.
+
+Nếu bạn không đăng ký, hãy bỏ qua email này.

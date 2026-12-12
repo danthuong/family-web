@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+/* Bảng màu truyền thống: giấy kem, đỏ son, nâu gỗ, vàng đồng. */
+@theme {
+  --color-paper: #fbf7ef;
+  --color-paper-dark: #f3ecdd;
+  --color-ink: #2b2118;
+  --color-ink-soft: #5c4d3f;
+  --color-son: #9e2a2b;
+  --color-son-dark: #7d1f20;
+  --color-wood: #7a5236;
+  --color-bronze: #b08d57;
+  --color-line: #e2d6c2;
+
+  --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-noto-serif), ui-serif, Georgia, serif;
+}
+
+html {
+  /* Chữ mặc định to hơn một chút cho người lớn tuổi. */
+  font-size: 17px;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-bronze);
+  outline-offset: 2px;
+}

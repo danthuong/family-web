@@ -1,0 +1,7 @@
+Chào {{ full_name }},
+
+Tài khoản của bạn vừa bị tạm khoá {{ minutes }} phút vì có nhiều lần đăng nhập sai mật khẩu liên tiếp.
+
+- Nếu đó là bạn: hãy đợi hết thời gian khoá rồi thử lại, hoặc đặt lại mật khẩu tại {{ app_url }}/forgot-password
+- Nếu không phải bạn: có thể ai đó đang dò mật khẩu của bạn. Hãy đặt lại mật khẩu
+  bằng một mật khẩu mạnh, và báo cho ban quản trị dòng họ.

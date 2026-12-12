@@ -1,0 +1,8 @@
+Chào {{ admin_name }},
+
+Có tài khoản mới đã xác thực email và đang chờ duyệt:
+
+  Họ tên: {{ target_name }}
+  Email:  {{ target_email }}
+
+Xem và duyệt tại: {{ app_url }}/admin/users
