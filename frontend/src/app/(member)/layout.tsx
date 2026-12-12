@@ -20,6 +20,7 @@ export default async function MemberLayout({ children }: { children: React.React
 
   return (
     <>
+      <div className="contents print:hidden">
       <SiteHeader
         clanName={clanName}
         logo={siteImage("logo")}
@@ -29,8 +30,11 @@ export default async function MemberLayout({ children }: { children: React.React
         adminPending={(users?.data?.pending ?? 0) + pendingReqs}
         adminHref={pendingReqs > 0 ? "/admin/requests" : "/admin/users"}
       />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-8 pb-4">{children}</main>
-      <SiteFooter clan={clan.data} clanName={clanName} />
+      </div>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-8 pb-4 print:max-w-none print:p-0">{children}</main>
+      <div className="contents print:hidden">
+        <SiteFooter clan={clan.data} clanName={clanName} />
+      </div>
     </>
   );
 }

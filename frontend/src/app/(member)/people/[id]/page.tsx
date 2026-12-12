@@ -87,6 +87,9 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
           <Link href={`/tree?root=${p.id}`} className="rounded-lg border border-line px-5 py-3 text-center font-semibold hover:bg-paper-dark">
             Xem trên cây
           </Link>
+          <Link href={`/tree/print?root=${p.id}`} className="rounded-lg border border-line px-5 py-3 text-center font-semibold hover:bg-paper-dark">
+            In phả ký nhánh này
+          </Link>
           {me.person_id && me.person_id !== p.id && (
             <Link
               href={`/relationship?a=${me.person_id}&b=${p.id}`}

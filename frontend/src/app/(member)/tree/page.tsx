@@ -78,6 +78,11 @@ export default async function TreePage({ searchParams }: PageProps<"/tree">) {
           <Link href={`/people${rootPerson?.generation ? `?gen=${rootPerson.generation}` : ""}`} className="rounded-lg border border-line bg-surface px-3 py-2 hover:bg-paper-dark">
             Xem dạng danh sách theo đời
           </Link>
+          {direction === "down" && (
+            <Link href={`/tree/print?root=${data.root_id}`} className="rounded-lg border border-line bg-surface px-3 py-2 hover:bg-paper-dark">
+              In phả ký
+            </Link>
+          )}
         </div>
       </div>
       <FamilyTree initial={data} rootId={data.root_id} direction={direction} focusId={focus} isAdmin={me.role === "admin"} />
