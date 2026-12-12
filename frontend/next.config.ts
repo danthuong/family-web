@@ -17,6 +17,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Docker: bản chạy gọn (node server.js), không cần node_modules đầy đủ.
+  ...(process.env.NEXT_OUTPUT === "standalone" ? { output: "standalone" as const } : {}),
   // Tắt Cache Components / Partial Prerendering: không dùng chung được với CSP nonce,
   // và mọi trang đều cần đăng nhập nên luôn render động.
   cacheComponents: false,

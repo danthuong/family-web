@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+!.env.prod.example
+!.env.backup.example
 
 # python
 __pycache__/
@@ -17,3 +19,6 @@ __pycache__/
 
 # kho ảnh local khi dev (thay cho R2)
 .media-dev/
+
+# backup local khi dev
+backups/

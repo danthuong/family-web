@@ -1,26 +1,35 @@
-# Checkpoint — 2026-12-13 (cập nhật sau giai đoạn 4)
+# Checkpoint — 2026-12-13 (hết giai đoạn 5)
 
-## Đã xong
+Cả 6 giai đoạn trong `docs/PLAN.md` đã xong. Việc còn lại là **deploy** (theo `docs/DEPLOY.md`) và vài mục ⬜ trong `docs/SECURITY.md`.
+
+## Các mốc
 - Giai đoạn 0: nền tảng, đăng nhập, bảo mật, duyệt tài khoản (8b90136).
-- Giai đoạn 1–2: hồ sơ, cây gia phả, đề xuất & duyệt, thông báo, nhật ký (9d6e011).
-- Giai đoạn 3: 2FA admin, mời qua email, gắn tài khoản ↔ hồ sơ, cấp/thu quyền admin,
-  gộp & khôi phục hồ sơ (83906ca, sửa sau khi thử trình duyệt: 009a72f).
-- Cây gia phả vẽ lại (a5fba3b).
-- Giao diện mới + chế độ Sáng/Tối/Tự động + cỡ chữ + mục Bản tin (d07ccb3):
-  thành viên gửi đề xuất `post_create`, admin đăng trực tiếp/nháp/ghim. Migration `3b4d2b7376eb`.
-- Backend: 59 test pass. Đã thử trên trình duyệt (Playwright, DB `giapha_e2e`) cả giai đoạn 3,
-  giao diện sáng/tối/mobile và luồng đề xuất → duyệt bản tin.
+- Giai đoạn 1–2: hồ sơ, cây, đề xuất & duyệt, thông báo, nhật ký (9d6e011).
+- Giai đoạn 3: 2FA admin, mời qua email, gắn tài khoản ↔ hồ sơ, quyền admin, gộp/khôi phục (83906ca, 009a72f).
+- Giao diện mới, Sáng/Tối, Bản tin (d07ccb3). Giai đoạn 4: ảnh & tài liệu trên R2 (54d6b03).
+- Chống gửi trùng (Idempotency-Key), gợi ý người trùng tên (1370fa7).
+- Giai đoạn 5:
+  - Lịch âm, ngày giỗ, xưng hô — backend (75aa0b8), giao diện /events, /relationship (e24bf2b).
+  - In phả ký /tree/print (24c1cf1).
+  - Backup `app.backup`, Dockerfile, `docker-compose.prod.yml`, user DB giới hạn quyền, Turnstile,
+    docs DEPLOY/SECURITY (commit cuối).
 
-## Giai đoạn 4 — ảnh & tài liệu (xong)
-- Tải lên: xin URL ký → trình duyệt PUT thẳng vào R2 (dev/test: kho local `/api/dev-media`, ký HMAC)
-  → `finalize`: Pillow mã hoá lại WebP (bỏ EXIF/GPS), thumbnail 480px; PDF kiểm tra và chặn JS/file nhúng.
-- Xem: `/api/media/{id}/thumb|file` kiểm quyền rồi 302 tới URL ký ngắn hạn. PENDING chỉ người tải + admin xem.
-- Đề xuất `media_upload` (chú thích, người trong ảnh, năm, ảnh đại diện), bản tin có ảnh bìa + đính kèm
-  (`post_media`), đặt ảnh đại diện qua `person_update`. Cảnh báo ảnh trùng (băm nội dung gốc).
-- Admin sửa/gỡ ảnh. Worker dọn file tải dở / bị từ chối / bỏ quên.
-- Trang: /media (thư viện), /media/new, /media/[id], album trong hồ sơ, bản tin có ảnh.
-- CORS của bucket đã cho phép http://localhost:3000 (đã kiểm tra upload thật). Khi deploy: thêm domain thật vào AllowedOrigins.
+## Trạng thái kiểm thử
+- Backend 94 test pass; ruff sạch. Frontend tsc/eslint/build sạch. pip-audit + npm audit: 0 lỗ hổng.
+- Đã chạy thử trên trình duyệt (Playwright, DB `giapha_e2e`): lịch giỗ, xưng hô, in phả ký → PDF, Turnstile (khoá test của Cloudflare).
+- Đã chạy nguyên bộ production local (không cloudflared): migrate, backend, worker, frontend, backup;
+  user `giapha_app` bị chặn sửa/xoá audit_log, tạo/xoá bảng.
+- Đã diễn tập backup → khôi phục vào DB trống: số dòng khớp.
 
-## Sau đó — giai đoạn 5
-- Lịch âm & ngày giỗ, cách xưng hô, xuất ảnh cây, backup, Dockerfile + cloudflared,
-  rà soát bảo mật, Turnstile khi có domain.
+## Ghi chú kỹ thuật
+- Lịch âm: thuật toán Hồ Ngọc Đức, múi giờ +7 (`services/lunar.py`). Giỗ lần thứ N tính theo năm âm.
+- Xưng hô: tổ tiên chung gần nhất, vai vế theo nhánh (birth_order rồi năm sinh), cách gọi miền Bắc (`services/kinship.py`).
+  Chỉ suy ra qua tối đa một lớp hôn nhân.
+- Tên tháng âm: chỉ Giêng/Chạp dùng chữ, còn lại dùng số (tránh "tháng Một" bị đọc nhầm thành tháng 1).
+- Host có pg_dump 16, server 17 → khi thử backup local dùng `BACKUP_PG_BIN_DIR` trỏ tới wrapper chạy `postgres:17-alpine`.
+  Image backend đã cài sẵn postgresql-client-17.
+- Docker trên máy dev không có BuildKit → Dockerfile không dùng `--mount=type=cache`.
+
+## Việc còn lại (chờ quyết định của chủ dự án)
+- Chọn máy chủ + domain, rồi làm theo `docs/DEPLOY.md` (thêm domain vào CORS R2, tạo bucket backup, Tunnel, Turnstile, Resend).
+- Sentry (hoặc tương đương), Dependabot, email "đăng nhập từ thiết bị mới", quét ZAP sau deploy.

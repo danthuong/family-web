@@ -1,0 +1,115 @@
+# Production: một máy chủ, KHÔNG mở cổng nào ra Internet.
+# Người dùng → Cloudflare (WAF, chống bot, ẩn IP) → cloudflared (tunnel, kết nối ra ngoài) → frontend → backend → db.
+#
+#   cp .env.prod.example .env.prod      # điền giá trị
+#   cp .env.backup.example .env.backup  # credential R2 RIÊNG cho backup
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Xem docs/DEPLOY.md.
+name: giapha
+
+x-backend: &backend
+  build: ./backend
+  image: giapha-backend
+  env_file: .env.prod
+  environment:
+    ENV: prod
+    CLIENT_IP_HEADER: cf-connecting-ip
+    # User giới hạn quyền (deploy/db-init/10-app-role.sh): chỉ đọc/ghi dữ liệu, không DDL, không sửa audit_log.
+    DATABASE_URL: postgresql+asyncpg://giapha_app:${APP_DB_PASSWORD:?đặt APP_DB_PASSWORD trong .env.prod}@db:5432/giapha
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  depends_on:
+    db: { condition: service_healthy }
+    migrate: { condition: service_completed_successfully }
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: giapha
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?đặt POSTGRES_PASSWORD trong .env.prod}
+      POSTGRES_DB: giapha
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?đặt APP_DB_PASSWORD trong .env.prod}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U giapha"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt: [no-new-privileges:true]
+    # Không có "ports": chỉ các container trong mạng nội bộ mới kết nối được.
+
+  # Migration chạy bằng user chủ sở hữu (giapha); app không có quyền đổi cấu trúc bảng.
+  migrate:
+    <<: *backend
+    environment:
+      ENV: prod
+      CLIENT_IP_HEADER: cf-connecting-ip
+      DATABASE_URL: postgresql+asyncpg://giapha:${POSTGRES_PASSWORD}@db:5432/giapha
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  backend:
+    <<: *backend
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    healthcheck: { disable: true }
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8000
+    image: giapha-frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      backend: { condition: service_healthy }
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?đặt CLOUDFLARE_TUNNEL_TOKEN trong .env.prod}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on: [frontend]
+
+  # Backup hằng đêm 03:00 (giờ VN). Dùng file env riêng: app không thấy credential backup và ngược lại.
+  backup:
+    image: giapha-backend
+    env_file: .env.backup
+    environment:
+      DATABASE_URL: postgresql://giapha_app:${APP_DB_PASSWORD}@db:5432/giapha
+    command: ["python", "-m", "app.backup", "daemon", "--at", "03:00"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck: { disable: true }
+    depends_on:
+      db: { condition: service_healthy }
+      backend: { condition: service_started }
+
+volumes:
+  pgdata:

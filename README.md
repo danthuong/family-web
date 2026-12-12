@@ -52,8 +52,8 @@ Thay đổi model database: `cd backend && uv run alembic revision --autogenerat
 3. Tạo API token: **Object Read & Write**, **chỉ áp dụng cho bucket `giapha-media`**, không lọc IP.
 4. Điền `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` vào `.env`.
 
-## Ghi chú production
+## Production
 
-- `ENV=prod`: tắt `/api/docs`, cookie `__Host-session` (Secure), bật HSTS.
-- Đặt sau Cloudflare và đặt `CLIENT_IP_HEADER=cf-connecting-ip` (backend từ chối khởi động nếu để `x-forwarded-for`).
-- Backend và Postgres chỉ nằm trong mạng nội bộ; chỉ Next.js nhận request từ ngoài.
+- Đưa lên mạng (Docker + Cloudflare Tunnel, không mở cổng): [docs/DEPLOY.md](docs/DEPLOY.md).
+- Bảo mật — hiện trạng, quét ZAP, xử lý sự cố: [docs/SECURITY.md](docs/SECURITY.md).
+- Backup: `uv run python -m app.backup --help` (mã hoá AES-256-GCM, bucket R2 riêng).

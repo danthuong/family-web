@@ -34,7 +34,7 @@ from app.schemas.auth import (
     TokenIn,
     TotpSetupOut,
 )
-from app.services import rate_limit, totp
+from app.services import rate_limit, totp, turnstile
 from app.services.audit import audit
 from app.services.jobs import enqueue_email
 from app.services.notify import on_email_verified
@@ -123,6 +123,7 @@ async def register(body: RegisterIn, request: Request, db: DB) -> MessageOut:
     settings = get_settings()
     ip = client_ip(request)
     await rate_limit.enforce(db, f"register:ip:{ip}", limit=5, window_seconds=HOUR)
+    await turnstile.check(request, ip)
     _weak_password(password_problem(body.password, email=body.email, full_name=body.full_name))
 
     password_hash = hash_password(body.password)  # luôn băm → thời gian phản hồi như nhau
@@ -204,6 +205,7 @@ async def login(
     settings = get_settings()
     ip = client_ip(request)
     await rate_limit.enforce(db, f"login:ip:{ip}", limit=20, window_seconds=15 * 60)
+    await turnstile.check(request, ip)
 
     user = (
         await db.execute(select(User).where(User.email == body.email.lower()).with_for_update())
@@ -366,6 +368,7 @@ async def forgot_password(body: EmailIn, request: Request, db: DB) -> MessageOut
     ip = client_ip(request)
     email = body.email.lower()
     await rate_limit.enforce(db, f"forgot:ip:{ip}", limit=5, window_seconds=HOUR)
+    await turnstile.check(request, ip)
     await rate_limit.enforce(db, f"forgot:email:{email}", limit=3, window_seconds=HOUR)
 
     user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()

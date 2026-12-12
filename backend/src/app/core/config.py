@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     smtp_starttls: bool = False
     email_from: str = "Gia phả <noreply@example.com>"
 
+    # Cloudflare Turnstile (để trống = tắt)
+    turnstile_secret_key: str = ""
+
     @model_validator(mode="after")
     def _prod_safety(self) -> "Settings":
         if self.env == "prod" and self.client_ip_header.lower() == "x-forwarded-for":

@@ -19,6 +19,8 @@ function buildCsp(nonce: string, host: string): string {
     "img-src 'self' blob: data: https://*.r2.cloudflarestorage.com",
     "font-src 'self'",
     "connect-src 'self' https://*.r2.cloudflarestorage.com",
+    // Cloudflare Turnstile (chống bot ở trang đăng nhập/đăng ký) chạy trong iframe.
+    "frame-src https://challenges.cloudflare.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

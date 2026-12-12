@@ -1,10 +1,16 @@
+import { connection } from "next/server";
+
+import { TurnstileProvider } from "@/components/auth/Turnstile";
 import { ImageSlot } from "@/components/site/ImageSlot";
 import { LogoMark } from "@/components/site/LogoMark";
 import { IconTree } from "@/components/site/Icons";
 import { ThemeSettings } from "@/components/site/ThemeSettings";
 import { siteImage } from "@/lib/siteImages";
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  // Đọc biến môi trường lúc chạy (không chốt lúc build) để bật/tắt Turnstile không cần build lại.
+  await connection();
+  const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY ?? "";
   const loginImage = siteImage("login");
   return (
     <div className="grid flex-1 lg:grid-cols-[1fr_minmax(0,40rem)]">
@@ -32,7 +38,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           </span>
           <ThemeSettings />
         </div>
-        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">{children}</div>
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
+          <TurnstileProvider siteKey={turnstileSiteKey}>{children}</TurnstileProvider>
+        </div>
       </main>
     </div>
   );

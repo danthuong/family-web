@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
+import { useTurnstile } from "@/components/auth/Turnstile";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -11,6 +12,7 @@ import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 
 export default function RegisterPage() {
+  const ts = useTurnstile();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -25,6 +27,7 @@ export default function RegisterPage() {
     setPending(true);
     setError(null);
     const { data, error } = await api.POST("/api/auth/register", {
+      headers: ts.headers,
       body: {
         full_name: String(form.get("full_name")),
         email: String(form.get("email")),
@@ -32,6 +35,7 @@ export default function RegisterPage() {
       },
     });
     setPending(false);
+    ts.reset();
     if (data) setDone(data.message);
     else setError(errorMessage(error));
   }
@@ -67,7 +71,8 @@ export default function RegisterPage() {
           hint="Ít nhất 10 ký tự. Nên dùng một cụm từ dễ nhớ, ví dụ: cay-da-dau-lang-2025"
         />
         <Field label="Nhập lại mật khẩu" name="confirm" type="password" autoComplete="new-password" required />
-        <Button type="submit" disabled={pending}>
+        {ts.widget}
+        <Button type="submit" disabled={pending || !ts.ready}>
           {pending ? "Đang gửi…" : "Đăng ký"}
         </Button>
       </form>

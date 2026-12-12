@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 
+import { useTurnstile } from "@/components/auth/Turnstile";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -14,6 +15,7 @@ import { errorMessage, safeNext } from "@/lib/api/errors";
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
+  const ts = useTurnstile();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [mfaToken, setMfaToken] = useState<string | null>(null);
@@ -30,9 +32,11 @@ function LoginForm() {
     setPending(true);
     setError(null);
     const { data, error } = await api.POST("/api/auth/login", {
+      headers: ts.headers,
       body: { email: String(form.get("email")), password: String(form.get("password")) },
     });
     setPending(false);
+    ts.reset();
     if (!data) {
       setError(errorMessage(error));
       return;
@@ -107,7 +111,8 @@ function LoginForm() {
         {error && <Alert kind="error">{error}</Alert>}
         <Field label="Email" name="email" type="email" autoComplete="email" required />
         <Field label="Mật khẩu" name="password" type="password" autoComplete="current-password" required />
-        <Button type="submit" disabled={pending}>
+        {ts.widget}
+        <Button type="submit" disabled={pending || !ts.ready}>
           {pending ? "Đang đăng nhập…" : "Đăng nhập"}
         </Button>
       </form>
