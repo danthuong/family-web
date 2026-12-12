@@ -19,7 +19,7 @@
   (`post_media`), đặt ảnh đại diện qua `person_update`. Cảnh báo ảnh trùng (băm nội dung gốc).
 - Admin sửa/gỡ ảnh. Worker dọn file tải dở / bị từ chối / bỏ quên.
 - Trang: /media (thư viện), /media/new, /media/[id], album trong hồ sơ, bản tin có ảnh.
-- Cần làm ở Cloudflare: CORS cho bucket (PUT, GET từ domain web) — xem tin nhắn hướng dẫn.
+- CORS của bucket đã cho phép http://localhost:3000 (đã kiểm tra upload thật). Khi deploy: thêm domain thật vào AllowedOrigins.
 
 ## Sau đó — giai đoạn 5
 - Lịch âm & ngày giỗ, cách xưng hô, xuất ảnh cây, backup, Dockerfile + cloudflared,
