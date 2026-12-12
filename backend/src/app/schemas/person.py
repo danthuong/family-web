@@ -199,6 +199,11 @@ class PersonSummary(BaseModel):
     generation: int | None
     in_clan: bool
     avatar_url: str | None = None
+    # Để phân biệt người trùng tên trong kết quả tìm kiếm.
+    birth_m: int | None = None
+    birth_d: int | None = None
+    context: str | None = None  # "Con ông A và bà B" / "Vợ ông X"
+    namesake_count: int = 0  # số người khác có cùng họ tên (không dấu)
 
 
 class EducationOut(EducationIn):

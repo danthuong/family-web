@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 
 import { MediaUploader, type Attached } from "@/components/media/MediaUploader";
 import { useSubmitRequest } from "@/components/requests/useSubmitRequest";
+import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "@/lib/idempotency";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Field, TextArea } from "@/components/ui/Field";
@@ -47,6 +48,7 @@ export function PostForm({ isAdmin, post }: { isAdmin: boolean; post?: PostOut }
   const [uploading, setUploading] = useState(0);
   const busy = (b: boolean) => setUploading((n) => n + (b ? 1 : -1));
   const proposal = useSubmitRequest(false);
+  const idem = useIdempotencyKey();
   const [notify, setNotify] = useState(true);
   const [preview, setPreview] = useState(false);
   const [pending, setPending] = useState(false);
@@ -79,9 +81,10 @@ export function PostForm({ isAdmin, post }: { isAdmin: boolean; post?: PostOut }
     const body = { ...payload(), pinned: v.pinned, publish, notify };
     const res = post
       ? await api.PUT("/api/admin/posts/{post_id}", { params: { path: { post_id: post.id } }, body })
-      : await api.POST("/api/admin/posts", { body });
+      : await api.POST("/api/admin/posts", { body, headers: { [IDEMPOTENCY_HEADER]: idem.get() } });
     setPending(false);
     if (!res.data) return setError(errorMessage(res.error));
+    idem.reset();
     router.push(publish ? `/news/${res.data.id}` : "/admin/posts");
     router.refresh();
   }

@@ -1574,16 +1574,23 @@ export interface components {
             in_clan: boolean;
             /** Avatar Url */
             avatar_url?: string | null;
+            /** Birth M */
+            birth_m: number | null;
+            /** Birth D */
+            birth_d: number | null;
+            /** Context */
+            context?: string | null;
+            /**
+             * Namesake Count
+             * @default 0
+             */
+            namesake_count: number;
             /** Taboo Name */
             taboo_name: string | null;
             /** Alt Names */
             alt_names: string[];
             /** Birth Order */
             birth_order: number | null;
-            /** Birth M */
-            birth_m: number | null;
-            /** Birth D */
-            birth_d: number | null;
             /** Birth Lunar */
             birth_lunar: boolean;
             /** Birth Approx */
@@ -1672,6 +1679,17 @@ export interface components {
             in_clan: boolean;
             /** Avatar Url */
             avatar_url?: string | null;
+            /** Birth M */
+            birth_m?: number | null;
+            /** Birth D */
+            birth_d?: number | null;
+            /** Context */
+            context?: string | null;
+            /**
+             * Namesake Count
+             * @default 0
+             */
+            namesake_count: number;
         };
         /**
          * PostCategory
@@ -2058,6 +2076,17 @@ export interface components {
             in_clan: boolean;
             /** Avatar Url */
             avatar_url?: string | null;
+            /** Birth M */
+            birth_m?: number | null;
+            /** Birth D */
+            birth_d?: number | null;
+            /** Context */
+            context?: string | null;
+            /**
+             * Namesake Count
+             * @default 0
+             */
+            namesake_count: number;
             /** Child Count */
             child_count: number;
         };
@@ -2718,7 +2747,9 @@ export interface operations {
     create_upload_api_media_uploads_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3128,7 +3159,9 @@ export interface operations {
     submit_api_requests_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3935,7 +3968,9 @@ export interface operations {
     create_post_api_admin_posts_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };

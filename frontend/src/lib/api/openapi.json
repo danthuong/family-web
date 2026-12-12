@@ -664,15 +664,34 @@
         ],
         "summary": "Create Upload",
         "operationId": "create_upload_api_media_uploads_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{8,100}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UploadIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -1393,15 +1412,34 @@
         ],
         "summary": "Submit",
         "operationId": "submit_api_requests_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{8,100}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SubmitIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -2686,6 +2724,25 @@
         ],
         "summary": "Create Post",
         "operationId": "create_post_api_admin_posts_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{8,100}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -4695,6 +4752,44 @@
             ],
             "title": "Avatar Url"
           },
+          "birth_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth M"
+          },
+          "birth_d": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth D"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "namesake_count": {
+            "type": "integer",
+            "title": "Namesake Count",
+            "default": 0
+          },
           "taboo_name": {
             "anyOf": [
               {
@@ -4723,28 +4818,6 @@
               }
             ],
             "title": "Birth Order"
-          },
-          "birth_m": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Birth M"
-          },
-          "birth_d": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Birth D"
           },
           "birth_lunar": {
             "type": "boolean",
@@ -4962,11 +5035,11 @@
           "is_living",
           "generation",
           "in_clan",
+          "birth_m",
+          "birth_d",
           "taboo_name",
           "alt_names",
           "birth_order",
-          "birth_m",
-          "birth_d",
           "birth_lunar",
           "birth_approx",
           "death_m",
@@ -5108,6 +5181,44 @@
               }
             ],
             "title": "Avatar Url"
+          },
+          "birth_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth M"
+          },
+          "birth_d": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth D"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "namesake_count": {
+            "type": "integer",
+            "title": "Namesake Count",
+            "default": 0
           }
         },
         "type": "object",
@@ -6363,6 +6474,44 @@
               }
             ],
             "title": "Avatar Url"
+          },
+          "birth_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth M"
+          },
+          "birth_d": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth D"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "namesake_count": {
+            "type": "integer",
+            "title": "Namesake Count",
+            "default": 0
           },
           "child_count": {
             "type": "integer",

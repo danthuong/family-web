@@ -52,6 +52,7 @@ async def list_people(
     rows = (await db.execute(stmt.order_by(*order).limit(limit).offset(offset))).scalars().all()
     items = [people.summary(p) for p in rows]
     await attach_avatars(db, items, rows)
+    await people.attach_context(db, items, list(rows))
     return PersonPage(items=items, total=total)
 
 

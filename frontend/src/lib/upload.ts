@@ -3,6 +3,7 @@
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { CSRF_HEADER } from "@/lib/constants";
+import { IDEMPOTENCY_HEADER, newIdempotencyKey } from "@/lib/idempotency";
 import { MAX_UPLOAD_BYTES, type MediaOut } from "@/lib/media";
 
 const RESIZE_PX = 2560;
@@ -44,6 +45,7 @@ export async function uploadFile(file: File, onStage?: (s: "resize" | "upload" |
 
   const start = await api.POST("/api/media/uploads", {
     body: { filename: file.name, content_type: type, size: blob.size },
+    headers: { [IDEMPOTENCY_HEADER]: newIdempotencyKey() },
   });
   if (!start.data) throw new UploadError(errorMessage(start.error, "Không tải lên được."));
 

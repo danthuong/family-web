@@ -5,7 +5,8 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import cast, select
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import utcnow
@@ -151,6 +152,21 @@ async def submit(
     ip: str | None,
 ) -> ChangeRequest:
     data = normalize_payload(kind, payload)
+    same = (
+        await db.execute(
+            select(ChangeRequest.id).where(
+                ChangeRequest.submitted_by == user.id,
+                ChangeRequest.status == RequestStatus.PENDING,
+                ChangeRequest.kind == kind,
+                ChangeRequest.payload == cast(data, JSONB),
+            )
+        )
+    ).first()
+    if same:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Bạn đã gửi đúng đề xuất này và nó đang chờ duyệt (xem mục Đề xuất của tôi).",
+        )
     media_ids = media_svc.ids_in_payload(kind.value, data)
     if media_ids:
         media_svc.ensure_owned(await media_svc.load_many(db, media_ids), media_ids, user)

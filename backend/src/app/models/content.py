@@ -172,3 +172,20 @@ class Post(UUIDPk, Base):
         DateTime(timezone=True), server_default=func.now(), default=utcnow, onupdate=utcnow
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class IdempotencyKey(Base):
+    """Chống xử lý trùng khi trình duyệt gửi lại cùng một yêu cầu (mạng chập chờn, bấm 2 lần,
+    mở 2 tab). Lưu kết quả lần đầu theo (người dùng, khoá) để trả lại y hệt."""
+
+    __tablename__ = "idempotency_keys"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    scope: Mapped[str] = mapped_column(String(100))
+    request_hash: Mapped[str] = mapped_column(String(64))
+    status_code: Mapped[int | None] = mapped_column(Integer)  # None = đang xử lý
+    response: Mapped[Any | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _created_at()

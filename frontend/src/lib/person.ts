@@ -72,10 +72,18 @@ export const STATUS_LABELS: Record<string, string> = {
   superseded: "Đã thay thế",
 };
 
-export function lifespan(p: Pick<PersonSummary, "birth_y" | "death_y" | "is_living">): string {
-  const b = p.birth_y ?? "?";
-  if (p.is_living && !p.death_y) return p.birth_y ? `Sinh ${p.birth_y}` : "";
+export function lifespan(
+  p: Pick<PersonSummary, "birth_y" | "death_y" | "is_living"> & { birth_m?: number | null; birth_d?: number | null },
+): string {
+  const full = p.birth_y && p.birth_m && p.birth_d ? `${p.birth_d}/${p.birth_m}/${p.birth_y}` : null;
+  const b = full ?? p.birth_y ?? "?";
+  if (p.is_living && !p.death_y) return p.birth_y ? `Sinh ${b}` : "";
   return `${b} – ${p.death_y ?? "?"}`;
+}
+
+/** Dòng phụ giúp phân biệt người trùng tên: đời · năm sinh · cha mẹ (hoặc vợ/chồng). */
+export function personHint(p: PersonSummary): string {
+  return [p.generation ? `Đời ${p.generation}` : null, lifespan(p) || null, p.context ?? null].filter(Boolean).join(" · ");
 }
 
 export function partialDate(d?: number | null, m?: number | null, y?: number | null, lunar?: boolean, approx?: boolean) {

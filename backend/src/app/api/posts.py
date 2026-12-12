@@ -15,8 +15,8 @@ from app.db.base import utcnow
 from app.models import Post
 from app.models.enums import PostCategory
 from app.schemas.post import PostIn, PostOut, PostPage
+from app.services import idempotency, posts
 from app.services import media as media_svc
-from app.services import posts
 from app.services.audit import audit
 
 router = APIRouter(prefix="/posts", tags=["posts"])
@@ -116,7 +116,21 @@ async def _fill(db: DB, post: Post, body: PostIn) -> None:
 
 
 @admin_router.post("", status_code=status.HTTP_201_CREATED)
-async def create_post(body: PostIn, request: Request, auth: Admin, db: DB) -> PostOut:
+async def create_post(
+    body: PostIn, request: Request, auth: Admin, db: DB, key: idempotency.Key = None
+) -> PostOut:
+    return await idempotency.run(  # type: ignore[return-value]
+        db,
+        user_id=auth.user.id,
+        key=key,
+        scope="posts.create",
+        body=body,
+        status_code=201,
+        handler=lambda: _create_post(body, request, auth, db),
+    )
+
+
+async def _create_post(body: PostIn, request: Request, auth: Admin, db: DB) -> PostOut:
     post = Post(author_id=auth.user.id, approved_by=auth.user.id)
     db.add(post)
     await _fill(db, post, body)

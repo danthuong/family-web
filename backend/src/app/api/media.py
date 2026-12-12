@@ -19,8 +19,8 @@ from app.core.config import get_settings
 from app.models import Media, MediaPerson, Person
 from app.models.enums import MediaStatus
 from app.schemas.media import MediaEditIn, MediaOut, MediaPage, UploadIn, UploadOut
+from app.services import idempotency, rate_limit, storage
 from app.services import media as svc
-from app.services import rate_limit, storage
 from app.services.audit import audit
 
 router = APIRouter(prefix="/media", tags=["media"])
@@ -36,7 +36,21 @@ def _unavailable() -> HTTPException:
 
 
 @router.post("/uploads", status_code=status.HTTP_201_CREATED)
-async def create_upload(body: UploadIn, auth: Member, db: DB) -> UploadOut:
+async def create_upload(
+    body: UploadIn, auth: Member, db: DB, key: idempotency.Key = None
+) -> UploadOut:
+    return await idempotency.run(  # type: ignore[return-value]
+        db,
+        user_id=auth.user.id,
+        key=key,
+        scope="media.upload",
+        body=body,
+        status_code=201,
+        handler=lambda: _create_upload(body, auth, db),
+    )
+
+
+async def _create_upload(body: UploadIn, auth: Member, db: DB) -> UploadOut:
     if not storage.enabled():
         raise _unavailable()
     if body.content_type not in svc.ALLOWED_TYPES:

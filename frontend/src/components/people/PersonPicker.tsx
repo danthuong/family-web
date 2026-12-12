@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from "react";
 
 import { Avatar } from "@/components/people/Avatar";
 import { api } from "@/lib/api/client";
-import { lifespan, type PersonSummary } from "@/lib/person";
+import { personHint, type PersonSummary } from "@/lib/person";
 
 /** Ô tìm & chọn một người đã có trong cây. */
 export function PersonPicker({
@@ -45,9 +45,7 @@ export function PersonPicker({
           <Avatar url={value.avatar_url} name={value.full_name} gender={value.gender} size={36} />
           <div className="flex-1">
             <p className="font-medium">{value.full_name}</p>
-            <p className="text-sm text-ink-soft">
-              {lifespan(value)} {value.generation ? `· Đời ${value.generation}` : ""}
-            </p>
+            <p className="text-sm text-ink-soft">{personHint(value)}</p>
           </div>
           <button type="button" className="text-sm text-son hover:underline" onClick={() => onChange(null)}>
             Đổi
@@ -84,11 +82,16 @@ export function PersonPicker({
                 }}
               >
                 <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={32} />
-                <span>
-                  <span className="font-medium">{p.full_name}</span>
-                  <span className="ml-2 text-sm text-ink-soft">
-                    {lifespan(p)} {p.generation ? `· Đời ${p.generation}` : ""}
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{p.full_name}</span>
+                    {(p.namesake_count ?? 0) > 0 && (
+                      <span className="rounded-full bg-bronze/15 px-2 py-0.5 text-xs font-semibold text-bronze">
+                        Trùng tên — xem kỹ cha mẹ
+                      </span>
+                    )}
                   </span>
+                  <span className="block text-sm text-ink-soft">{personHint(p)}</span>
                 </span>
               </button>
             </li>

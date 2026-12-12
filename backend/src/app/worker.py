@@ -15,7 +15,7 @@ from app.db.base import utcnow
 from app.db.session import SessionLocal
 from app.models import AuthToken, ChangeRequest, Job, Media, RateLimitBucket, UserSession
 from app.models.enums import MediaStatus, RequestStatus
-from app.services import email, storage
+from app.services import email, idempotency, storage
 
 log = logging.getLogger("worker")
 
@@ -73,6 +73,7 @@ async def cleanup() -> None:
         await db.execute(
             delete(Job).where(Job.done_at.is_not(None), Job.done_at < now - timedelta(days=30))
         )
+        await idempotency.cleanup(db)
         await db.commit()
     await cleanup_media()
 

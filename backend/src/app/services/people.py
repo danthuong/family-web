@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.models import (
     ClanSettings,
@@ -161,7 +162,62 @@ def summary(p: Person) -> PersonSummary:
         is_living=p.is_living,
         generation=p.generation,
         in_clan=p.in_clan,
+        birth_m=p.birth_m,
+        birth_d=p.birth_d,
     )
+
+
+def _title(p: Person) -> str:
+    return {"male": "ông ", "female": "bà "}.get(p.gender.value, "") + p.full_name
+
+
+async def attach_context(
+    db: AsyncSession, items: list[PersonSummary], persons: list[Person]
+) -> None:
+    """Thêm cha mẹ (hoặc vợ/chồng với dâu/rể) và số người trùng tên — để không chọn nhầm người."""
+    if not items:
+        return
+    ids = [p.id for p in persons]
+    Parent = aliased(Person)
+    parents: dict[uuid.UUID, list[Person]] = {}
+    rows = await db.execute(
+        select(ParentChild.child_id, Parent)
+        .join(Parent, Parent.id == ParentChild.parent_id)
+        .where(ParentChild.child_id.in_(ids), Parent.deleted_at.is_(None))
+        .order_by(Parent.gender)  # enum: male trước female → cha trước mẹ
+    )
+    for child_id, parent in rows.all():
+        parents.setdefault(child_id, []).append(parent)
+    Partner = aliased(Person)
+    spouses: dict[uuid.UUID, list[Person]] = {}
+    for col_self, col_other in (
+        (Union.partner_a_id, Union.partner_b_id),
+        (Union.partner_b_id, Union.partner_a_id),
+    ):
+        rows = await db.execute(
+            select(col_self, Partner)
+            .join(Partner, Partner.id == col_other)
+            .where(col_self.in_(ids), Partner.deleted_at.is_(None))
+        )
+        for self_id, partner in rows.all():
+            spouses.setdefault(self_id, []).append(partner)
+    norms = {p.name_normalized for p in persons}
+    counts = dict(
+        (
+            await db.execute(
+                select(Person.name_normalized, func.count())
+                .where(Person.name_normalized.in_(norms), Person.deleted_at.is_(None))
+                .group_by(Person.name_normalized)
+            )
+        ).all()
+    )
+    for item, p in zip(items, persons, strict=True):
+        item.namesake_count = max(counts.get(p.name_normalized, 1) - 1, 0)
+        if parents.get(p.id):
+            item.context = "Con " + " và ".join(_title(x) for x in parents[p.id][:2])
+        elif spouses.get(p.id):
+            role = {"male": "Chồng", "female": "Vợ"}.get(p.gender.value, "Vợ/chồng")
+            item.context = f"{role} " + ", ".join(_title(x) for x in spouses[p.id][:2])
 
 
 async def load_lists(db: AsyncSession, person_id: uuid.UUID) -> tuple[list, list]:

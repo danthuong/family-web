@@ -22,7 +22,7 @@ from app.schemas.requests import (
     RequestPage,
     SubmitIn,
 )
-from app.services import integrity, people, rate_limit
+from app.services import idempotency, integrity, people, rate_limit
 from app.services import requests as svc
 
 router = APIRouter(prefix="/requests", tags=["requests"])
@@ -145,20 +145,34 @@ async def check(body: CheckIn, auth: Member, db: DB) -> CheckOut:
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-async def submit(body: SubmitIn, request: Request, auth: Member, db: DB) -> RequestOut:
+async def submit(
+    body: SubmitIn, request: Request, auth: Member, db: DB, key: idempotency.Key = None
+) -> RequestOut:
     if auth.user.role != UserRole.ADMIN:
         await rate_limit.enforce(db, f"submit:user:{auth.user.id}", limit=60, window_seconds=3600)
-    req = await svc.submit(
+
+    async def work() -> RequestOut:
+        req = await svc.submit(
+            db,
+            user=auth.user,
+            kind=body.kind,
+            payload=body.payload,
+            note=body.note,
+            acknowledged=body.acknowledged,
+            ip=client_ip(request),
+        )
+        row = (await db.execute(base_query().where(ChangeRequest.id == req.id))).one()
+        return to_out(row)
+
+    return await idempotency.run(  # type: ignore[return-value]
         db,
-        user=auth.user,
-        kind=body.kind,
-        payload=body.payload,
-        note=body.note,
-        acknowledged=body.acknowledged,
-        ip=client_ip(request),
+        user_id=auth.user.id,
+        key=key,
+        scope="requests.submit",
+        body=body,
+        status_code=201,
+        handler=work,
     )
-    row = (await db.execute(base_query().where(ChangeRequest.id == req.id))).one()
-    return to_out(row)
 
 
 @router.get("/mine")
@@ -182,8 +196,11 @@ async def mine(
     return RequestPage(items=[to_out(r) for r in rows], total=total)
 
 
-async def _own_or_admin(db: DB, request_id: uuid.UUID, auth: Member) -> ChangeRequest:
-    req = await db.get(ChangeRequest, request_id)
+async def _own_or_admin(
+    db: DB, request_id: uuid.UUID, auth: Member, *, lock: bool = False
+) -> ChangeRequest:
+    # lock: khoá dòng để rút đề xuất không ghi đè lên một lần duyệt đang diễn ra.
+    req = await db.get(ChangeRequest, request_id, with_for_update=lock)
     if req is None or (req.submitted_by != auth.user.id and auth.user.role != UserRole.ADMIN):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Không tìm thấy đề xuất.")
     return req
@@ -196,6 +213,8 @@ async def get_request(request_id: uuid.UUID, auth: Member, db: DB) -> RequestDet
 
 @router.post("/{request_id}/withdraw")
 async def withdraw(request_id: uuid.UUID, auth: Member, db: DB) -> RequestOut:
-    req = await svc.withdraw(db, req=await _own_or_admin(db, request_id, auth), user=auth.user)
+    req = await svc.withdraw(
+        db, req=await _own_or_admin(db, request_id, auth, lock=True), user=auth.user
+    )
     row = (await db.execute(base_query().where(ChangeRequest.id == req.id))).one()
     return to_out(row)

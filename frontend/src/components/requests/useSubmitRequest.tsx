@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/Alert";
 import { TextArea } from "@/components/ui/Field";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
+import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "@/lib/idempotency";
 import type { components } from "@/lib/api/schema";
 import { IssueList, type Issue } from "./IssueList";
 
@@ -33,16 +34,19 @@ export function useSubmitRequest(isAdmin: boolean) {
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const idem = useIdempotencyKey();
 
   async function submit(kind: Kind, payload: Record<string, unknown>): Promise<RequestOut | null> {
     setPending(true);
     setError(null);
     const { data, error } = await api.POST("/api/requests", {
       body: { kind, payload, note: note.trim() || null, acknowledged: [...acked] },
+      headers: { [IDEMPOTENCY_HEADER]: idem.get() },
     });
     setPending(false);
     if (data) {
       setConflict(null);
+      idem.reset();
       return data;
     }
     const c = asConflict(error);

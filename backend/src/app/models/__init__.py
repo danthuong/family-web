@@ -3,6 +3,7 @@
 from app.models.content import (
     AuditLog,
     ChangeRequest,
+    IdempotencyKey,
     Job,
     Media,
     MediaPerson,
@@ -27,6 +28,7 @@ __all__ = [
     "Branch",
     "ChangeRequest",
     "ClanSettings",
+    "IdempotencyKey",
     "Job",
     "Media",
     "MediaPerson",
