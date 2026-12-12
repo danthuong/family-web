@@ -1,24 +1,23 @@
-# Checkpoint — 2026-12-12
+# Checkpoint — 2026-12-13
 
 ## Đã xong
-- Giai đoạn 0: nền tảng, đăng nhập, bảo mật, duyệt tài khoản (commit 8b90136).
-- Giai đoạn 1–2: hồ sơ, cây gia phả, đề xuất & duyệt, thông báo, nhật ký (commit 9d6e011).
-- Giai đoạn 3 (commit này):
-  - 2FA (TOTP) bắt buộc cho admin: đăng nhập 2 bước, mã khôi phục, chống dùng lại mã,
-    secret mã hoá bằng khoá dẫn xuất từ SECRET_KEY, lệnh `uv run python -m app.cli reset-2fa --email ...`.
-  - Mời qua email (/accept-invite), gắn tài khoản ↔ hồ sơ, cấp/thu quyền admin (nhập lại mật khẩu,
-    luôn còn ít nhất 1 admin), admin đặt lại 2FA cho người khác.
-  - Gộp hồ sơ trùng (đề xuất `person_merge`) + trang "Hồ sơ đã xoá" để khôi phục.
-  - Backend: 56 test pass. Frontend: lint, typecheck, build sạch.
+- Giai đoạn 0: nền tảng, đăng nhập, bảo mật, duyệt tài khoản (8b90136).
+- Giai đoạn 1–2: hồ sơ, cây gia phả, đề xuất & duyệt, thông báo, nhật ký (9d6e011).
+- Giai đoạn 3: 2FA admin, mời qua email, gắn tài khoản ↔ hồ sơ, cấp/thu quyền admin,
+  gộp & khôi phục hồ sơ (83906ca, sửa sau khi thử trình duyệt: 009a72f).
+- Cây gia phả vẽ lại (a5fba3b).
+- Giao diện mới + chế độ Sáng/Tối/Tự động + cỡ chữ + mục Bản tin (d07ccb3):
+  thành viên gửi đề xuất `post_create`, admin đăng trực tiếp/nháp/ghim. Migration `3b4d2b7376eb`.
+- Backend: 59 test pass. Đã thử trên trình duyệt (Playwright, DB `giapha_e2e`) cả giai đoạn 3,
+  giao diện sáng/tối/mobile và luồng đề xuất → duyệt bản tin.
 
-## Chưa kiểm tra / còn dở
-- Chưa chạy thử giai đoạn 3 trên trình duyệt (luồng bật 2FA, mời, gộp, khôi phục).
-  Kịch bản thử ở scratchpad đã mất; viết lại bằng Playwright với DB riêng `giapha_e2e`
-  (backend cổng 8001, `next start` cổng 3001, build với BACKEND_URL=http://127.0.0.1:8001).
-- Sau đó build lại frontend với BACKEND_URL mặc định (bản build `.next` hiện trỏ tới 8001;
-  `next dev` không bị ảnh hưởng).
+## Đang làm — giai đoạn 4 (ảnh/tài liệu)
+- Đã có `services/storage.py` (R2 hoặc thư mục local `.media-dev` khi dev) — chưa nối vào API (0b71cc8).
+- Còn: router dev-media, `services/media.py` (Pillow: mã hoá lại, bỏ EXIF, thumbnail; kiểm PDF),
+  API upload-url/finalize/list/detail, `/api/media/{id}/thumb|file` (302, cache private 300s),
+  request kind `media_upload`/`media_update` (+ migration), duyệt/từ chối, worker dọn file chờ,
+  avatar_url; frontend: thư viện ảnh, tải lên, album trong hồ sơ, ảnh bìa bản tin (cover_media_id).
 
-## Tiếp theo
-- Giai đoạn 4: ảnh/tài liệu trên R2 (presigned PUT, worker xử lý ảnh, duyệt, thư viện, ảnh đại diện).
-- Giai đoạn 5: lịch âm & ngày giỗ, cách xưng hô giữa hai người, xuất ảnh cây, backup,
-  Dockerfile + compose production với cloudflared, rà soát bảo mật, Turnstile khi có domain.
+## Sau đó — giai đoạn 5
+- Lịch âm & ngày giỗ, cách xưng hô, xuất ảnh cây, backup, Dockerfile + cloudflared,
+  rà soát bảo mật, Turnstile khi có domain.
