@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     r2_access_key_id: str = ""
     r2_secret_access_key: str = ""
     r2_bucket: str = "giapha-media"
+    # Khi chưa cấu hình R2 (chỉ dev/test): lưu file vào thư mục này, URL ký bằng SECRET_KEY.
+    local_media_dir: str = ".media-dev"
+    media_max_upload_bytes: int = 15 * 1024 * 1024
 
     smtp_host: str = "localhost"
     smtp_port: int = 1025

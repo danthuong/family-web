@@ -14,3 +14,6 @@ __pycache__/
 # editors / OS
 .DS_Store
 .idea/
+
+# kho ảnh local khi dev (thay cho R2)
+.media-dev/
