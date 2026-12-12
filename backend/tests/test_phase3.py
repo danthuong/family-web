@@ -297,7 +297,14 @@ async def test_merge_moves_relations_and_can_be_restored(admin: AsyncClient) -> 
     dup = await add(
         admin,
         "child_of",
-        {"full_name": "Nguyen Van Hai", "gender": "male", "birth_y": 1880, "occupation": "Thầy đồ"},
+        {
+            "full_name": "Nguyen Van Hai",
+            "gender": "male",
+            "birth_y": 1880,
+            "occupation": "Thầy đồ",
+            "hometown": "Làng Đông",
+            "descriptions": [{"label": "Ghi chú", "content": "Bản nhập trùng"}],
+        },
         ids["root"],
     )
     grandchild = await add(admin, "child_of", {"full_name": "Nguyễn Văn Ba", "gender": "male"}, dup)
@@ -314,12 +321,28 @@ async def test_merge_moves_relations_and_can_be_restored(admin: AsyncClient) -> 
     gc = (await admin.get(f"/api/people/{grandchild}")).json()
     assert gc["generation"] == son["generation"] + 1
 
+    assert son["descriptions"][0]["content"] == "Bản nhập trùng"
+    res = await submit(
+        admin,
+        "person_update",
+        {"person_id": ids["son"], "changes": {"hometown": "Làng Tây"}},
+        ack_all=True,
+    )
+    assert res.status_code == 201, res.text
+
     deleted = (await admin.get("/api/admin/people/deleted")).json()
     assert deleted[0]["id"] == dup and deleted[0]["merged_into_name"] == "Nguyễn Văn Hai"
 
     res = await admin.post(f"/api/admin/people/{dup}/restore")
     assert res.status_code == 200, res.text
     assert (await admin.get(f"/api/people/{dup}")).status_code == 200
+    log = (await admin.get("/api/admin/activity", params={"entity": "person"})).json()["items"]
+    assert log[0]["action"] == "person.restored" and log[0]["target_name"] == "Nguyen Van Hai"
+    son = (await admin.get(f"/api/people/{ids['son']}")).json()
+    assert son["occupation"] is None  # trường chép sang được trả lại
+    assert son["hometown"] == "Làng Tây"  # trường đã bị sửa sau khi gộp thì giữ nguyên
+    assert "Nguyen Van Hai" not in son["alt_names"]
+    assert son["descriptions"] == []
     rel = (await admin.get(f"/api/people/{ids['son']}/relatives")).json()
     assert grandchild not in [c["person"]["id"] for c in rel["children"]]
     rel_dup = (await admin.get(f"/api/people/{dup}/relatives")).json()

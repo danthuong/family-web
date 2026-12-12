@@ -2323,6 +2323,17 @@
             ],
             "title": "Entity Id"
           },
+          "target_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Name"
+          },
           "request_id": {
             "anyOf": [
               {

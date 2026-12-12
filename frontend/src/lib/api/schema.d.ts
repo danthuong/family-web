@@ -895,6 +895,8 @@ export interface components {
             entity: string;
             /** Entity Id */
             entity_id: string | null;
+            /** Target Name */
+            target_name?: string | null;
             /** Request Id */
             request_id: string | null;
             /** Before */

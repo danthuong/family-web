@@ -51,11 +51,32 @@ const ENTITIES = [
   { key: "auth", label: "Đăng nhập" },
 ];
 
-function subject(entity: string, id: string | null, before: Record<string, unknown> | null, after: Record<string, unknown> | null) {
-  const name = (after?.full_name ?? before?.full_name) as string | undefined;
-  if (entity === "person" && id) return <Link href={`/people/${id}`} className="text-son hover:underline">{name ?? "hồ sơ"}</Link>;
-  if (entity === "request" && id) return <Link href={`/admin/requests/${id}`} className="text-son hover:underline">xem đề xuất</Link>;
-  return name ? <span>{name}</span> : null;
+type Activity = {
+  action: string;
+  actor_name: string | null;
+  entity: string;
+  entity_id: string | null;
+  target_name?: string | null;
+  before: unknown;
+  after: unknown;
+};
+
+function label(a: Activity): string {
+  const after = a.after as Record<string, unknown> | null;
+  if (a.action === "user.role_changed") return after?.role === "admin" ? "cấp quyền quản trị cho" : "thu quyền quản trị của";
+  return LABELS[a.action] ?? a.action;
+}
+
+function subject(a: Activity) {
+  const before = a.before as Record<string, unknown> | null;
+  const after = a.after as Record<string, unknown> | null;
+  const name = a.target_name ?? ((after?.full_name ?? before?.full_name) as string | undefined);
+  if (a.entity === "person" && a.entity_id)
+    return <Link href={`/people/${a.entity_id}`} className="text-son hover:underline">{name ?? "hồ sơ"}</Link>;
+  if (a.entity === "request" && a.entity_id)
+    return <Link href={`/admin/requests/${a.entity_id}`} className="text-son hover:underline">xem đề xuất</Link>;
+  if (!name || (a.entity === "user" && name === a.actor_name)) return null; // tự làm cho tài khoản mình
+  return <span className="font-medium">{name}</span>;
 }
 
 export default async function ActivityPage({ searchParams }: PageProps<"/admin/activity">) {
@@ -82,8 +103,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/a
         {items.map((a) => (
           <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3">
             <p>
-              <strong>{a.actor_name ?? "Hệ thống"}</strong> {LABELS[a.action] ?? a.action}{" "}
-              {subject(a.entity, a.entity_id, a.before as Record<string, unknown> | null, a.after as Record<string, unknown> | null)}
+              <strong>{a.actor_name ?? "Hệ thống"}</strong> {label(a)} {subject(a)}
               {a.request_id && a.entity !== "request" && (
                 <Link href={`/admin/requests/${a.request_id}`} className="ml-2 text-xs text-ink-soft underline">
                   (đề xuất)

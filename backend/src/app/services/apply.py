@@ -451,6 +451,47 @@ MERGE_SCALARS = tuple(
 )
 
 
+async def undo_merge_fill(
+    db: AsyncSession, keep: Person, before: dict[str, Any], after: dict[str, Any]
+) -> list[str]:
+    """Khi khôi phục hồ sơ bị gộp: bỏ những gì đã chép sang hồ sơ giữ lại.
+
+    Chỉ hoàn tác trường nào từ lúc gộp tới giờ chưa bị ai sửa.
+    """
+    keep_before = before.get("keep") or {}
+    if not keep_before:
+        return []
+    cur = await people.snapshot(db, keep)
+    reverted: list[str] = []
+    for f in after.get("filled", []):
+        if f in cur and cur[f] == before.get(f):
+            setattr(keep, f, keep_before.get(f))
+            reverted.append(f)
+
+    old_names = set(keep_before.get("alt_names") or [])
+    came = {before.get("full_name"), *(before.get("alt_names") or [])} - old_names
+    names = [n for n in (cur.get("alt_names") or []) if n not in came]
+    if names != (cur.get("alt_names") or []):
+        keep.alt_names = names
+        reverted.append("alt_names")
+
+    def edu_key(e: dict[str, Any]) -> tuple[Any, ...]:
+        return (e.get("level"), e.get("school"), e.get("major"), e.get("from_y"))
+
+    def desc_key(d: dict[str, Any]) -> tuple[Any, ...]:
+        return (d.get("label"), d.get("content"))
+
+    for field, key in (("education", edu_key), ("descriptions", desc_key)):
+        old = {key(x) for x in keep_before.get(field) or []}
+        added = {key(x) for x in before.get(field) or []} - old
+        kept = [x for x in cur.get(field) or [] if key(x) not in added]
+        if len(kept) != len(cur.get(field) or []):
+            await _replace_lists(db, keep.id, PersonData.model_validate({field: kept}), {field})
+            reverted.append(field)
+    _refresh_name(keep)
+    return reverted
+
+
 async def _merge(
     db: AsyncSession, req: ChangeRequest, actor_id: uuid.UUID, ip: str | None
 ) -> uuid.UUID:

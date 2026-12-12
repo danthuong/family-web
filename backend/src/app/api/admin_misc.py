@@ -13,7 +13,7 @@ from app.api.clan import ClanOut, clan_out
 from app.api.deps import DB, Admin, client_ip
 from app.models import AuditLog, ClanSettings, ParentChild, Person, Union, User
 from app.schemas.auth import StrictModel
-from app.services.apply import regenerate, restore_relations
+from app.services.apply import regenerate, restore_relations, undo_merge_fill
 from app.services.audit import audit
 from app.services.notify import notify_admins
 
@@ -69,6 +69,7 @@ class ActivityItem(BaseModel):
     actor_name: str | None
     entity: str
     entity_id: str | None
+    target_name: str | None = None  # tên hiện tại của người/tài khoản được tác động
     request_id: str | None
     before: dict[str, Any] | None
     after: dict[str, Any] | None
@@ -79,6 +80,25 @@ class ActivityItem(BaseModel):
 class ActivityPage(BaseModel):
     items: list[ActivityItem]
     next_before_id: int | None
+
+
+async def _target_names(db: DB, logs: list[AuditLog]) -> dict[tuple[str, str], str]:
+    """Tra tên người/tài khoản cho một trang nhật ký (gồm cả hồ sơ đã xoá)."""
+    ids: dict[str, set[uuid.UUID]] = {"person": set(), "user": set()}
+    for log in logs:
+        if log.entity in ids and log.entity_id:
+            try:
+                ids[log.entity].add(uuid.UUID(log.entity_id))
+            except ValueError:
+                continue
+    out: dict[tuple[str, str], str] = {}
+    for entity, model in (("person", Person), ("user", User)):
+        if ids[entity]:
+            rows = await db.execute(
+                select(model.id, model.full_name).where(model.id.in_(ids[entity]))
+            )
+            out.update({(entity, str(i)): n for i, n in rows.all()})
+    return out
 
 
 @router.get("/activity")
@@ -102,6 +122,7 @@ async def activity(
     if before_id:
         stmt = stmt.where(AuditLog.id < before_id)
     rows = (await db.execute(stmt.order_by(AuditLog.id.desc()).limit(limit))).all()
+    names = await _target_names(db, [log for log, _ in rows])
     items = [
         ActivityItem(
             id=log.id,
@@ -109,6 +130,7 @@ async def activity(
             actor_name=name,
             entity=log.entity,
             entity_id=log.entity_id,
+            target_name=names.get((log.entity, log.entity_id or "")),
             request_id=str(log.request_id) if log.request_id else None,
             before=log.before,
             after=log.after,
@@ -206,6 +228,7 @@ async def restore_person(
     log = await _last_removal(db, person.id)
     rec = _legacy_relations(log.before or {}) if log else {}
     removed_from_keep: list[dict[str, str]] = []
+    reverted: list[str] = []
     if log and log.action == "person.merged" and person.merged_into_id:
         # Gỡ các quan hệ đã được chuyển sang hồ sơ giữ lại khi gộp.
         for rel in (log.after or {}).get("moved", []):
@@ -228,6 +251,9 @@ async def restore_person(
                 )
             if res.rowcount:  # type: ignore[attr-defined]
                 removed_from_keep.append(rel)
+        merged_keep = await db.get(Person, person.merged_into_id, with_for_update=True)
+        if merged_keep is not None and merged_keep.deleted_at is None:
+            reverted = await undo_merge_fill(db, merged_keep, log.before or {}, log.after or {})
     keep_id = person.merged_into_id
     person.deleted_at = None
     person.merged_into_id = None
@@ -244,7 +270,11 @@ async def restore_person(
         entity="person",
         entity_id=person.id,
         actor_id=auth.user.id,
-        after={"relations": created, "removed_from_merged": removed_from_keep},
+        after={
+            "relations": created,
+            "removed_from_merged": removed_from_keep,
+            "reverted_on_merged": reverted,
+        },
         ip=client_ip(request),
     )
     await notify_admins(
