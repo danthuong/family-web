@@ -23,6 +23,8 @@ from app.models.enums import ParentKind, RequestKind, UnionStatus
 from app.schemas.media import MediaUploadPayload
 from app.schemas.person import (
     EDITABLE_FIELDS,
+    PLACEHOLDER_NAME,
+    AccountLinkPayload,
     ParentChildRel,
     PersonCreatePayload,
     PersonData,
@@ -122,7 +124,7 @@ async def _create(
     _refresh_name(person)
 
     anchor = await people.get_person(db, rel.person_id, lock=True) if rel.person_id else None
-    if rel.type != "root" and anchor is None:
+    if rel.type not in ("root", "unattached") and anchor is None:
         raise ApplyError("Người liên quan không còn tồn tại.")
 
     if rel.type == "root":
@@ -165,10 +167,27 @@ async def _create(
                 status=rel.union_status,
             )
         )
+    elif rel.type == "descendant_of":
+        if anchor is None or rel.gap is None:
+            raise ApplyError("Người liên quan không còn tồn tại.")
+        parent = await _placeholder_chain(
+            db, anchor, rel.gap - 1, rel.placeholder_gender, person.is_living, req, actor_id, ip
+        )
+        person.in_clan = anchor.in_clan
+        person.generation = anchor.generation + rel.gap if anchor.generation else None
+        db.add(person)
+        await db.flush()
+        db.add(ParentChild(parent_id=parent.id, child_id=person.id, kind=rel.parent_kind))
+    elif rel.type == "unattached":
+        # Chưa biết nối vào đâu: nằm trong "Nhánh chờ nối" cho tới khi admin nối vào cây.
+        person.in_clan, person.generation = True, None
+        db.add(person)
+        await db.flush()
     else:  # parent_of
         if anchor is None:
             raise ApplyError("Người liên quan không còn tồn tại.")
-        shift = anchor.in_clan and not await people.parents_of(db, anchor.id)
+        no_parents = not await people.parents_of(db, anchor.id)
+        shift = anchor.in_clan and no_parents and anchor.id == await people.founder_id(db)
         if shift:
             # Thêm đời trên Thủy tổ: mọi người trong cây tăng 1 đời, người mới thành đời 1.
             await db.execute(
@@ -180,6 +199,9 @@ async def _create(
         else:
             gen = (anchor.generation or 0) - 1
             person.generation = gen if gen >= 1 else None
+            if anchor.in_clan and no_parents:
+                # Đầu nhánh chờ nối: cha/mẹ thêm vào cũng là người trong họ, thành đầu nhánh.
+                person.in_clan = True
         db.add(person)
         await db.flush()
         db.add(ParentChild(parent_id=person.id, child_id=anchor.id, kind=rel.parent_kind))
@@ -201,6 +223,88 @@ async def _create(
         ip=ip,
     )
     req.target_person_id = person.id
+    if payload.link_me:
+        await _link_account(db, req, person, actor_id, ip)
+    return person.id
+
+
+async def _placeholder_chain(
+    db: AsyncSession,
+    anchor: Person,
+    steps: int,
+    gender: Any,
+    is_living: bool,
+    req: ChangeRequest,
+    actor_id: uuid.UUID,
+    ip: str | None,
+) -> Person:
+    """Biết ông mà chưa biết cha: tạo `steps` đời ở giữa là người "Chưa rõ tên" để số đời,
+    vai vế và xưng hô vẫn đúng. Ai biết thì điền thông tin vào sau. Trả về đời cuối cùng."""
+    parent = anchor
+    for step in range(1, steps + 1):
+        ph = Person(
+            full_name=PLACEHOLDER_NAME,
+            gender=gender,
+            in_clan=anchor.in_clan,
+            generation=anchor.generation + step if anchor.generation else None,
+            is_placeholder=True,
+            is_living=is_living,
+        )
+        _refresh_name(ph)
+        db.add(ph)
+        await db.flush()
+        db.add(ParentChild(parent_id=parent.id, child_id=ph.id, kind=ParentKind.BIOLOGICAL))
+        audit(
+            db,
+            action="person.created",
+            entity="person",
+            entity_id=ph.id,
+            actor_id=actor_id,
+            after={"placeholder": True, "child_of": str(parent.id)},
+            request_id=req.id,
+            ip=ip,
+        )
+        parent = ph
+    return parent
+
+
+async def _link_account(
+    db: AsyncSession, req: ChangeRequest, person: Person, actor_id: uuid.UUID, ip: str | None
+) -> None:
+    user = await db.get(User, req.submitted_by, with_for_update=True)
+    if user is None:
+        raise ApplyError("Tài khoản người gửi không còn tồn tại.")
+    if user.person_id is not None and user.person_id != person.id:
+        raise ApplyError(f"Tài khoản {user.full_name} đã gắn với một hồ sơ khác.")
+    other = (
+        await db.execute(select(User.id).where(User.person_id == person.id, User.id != user.id))
+    ).first()
+    if other is not None:
+        raise ApplyError(f"Hồ sơ {person.full_name} đã gắn với tài khoản khác.")
+    user.person_id = person.id
+    audit(
+        db,
+        action="user.person_linked",
+        entity="user",
+        entity_id=user.id,
+        actor_id=actor_id,
+        before={"person_id": None},
+        after={"person_id": str(person.id)},
+        request_id=req.id,
+        ip=ip,
+    )
+
+
+async def _account_link(
+    db: AsyncSession, req: ChangeRequest, actor_id: uuid.UUID, ip: str | None
+) -> uuid.UUID:
+    payload = AccountLinkPayload.model_validate(req.payload)
+    person = await people.get_person(db, payload.person_id)
+    if person is None:
+        raise ApplyError("Hồ sơ không còn tồn tại.")
+    if person.is_placeholder:
+        raise ApplyError("Hồ sơ này chưa có tên. Hãy bổ sung thông tin trước.")
+    await _link_account(db, req, person, actor_id, ip)
     return person.id
 
 
@@ -219,6 +323,8 @@ async def _update(
             raise ApplyError("Ảnh đại diện không còn dùng được.")
         media_svc.approve(found.values())
     _set_scalars(person, payload.changes, fields)
+    if person.is_placeholder and person.full_name != PLACEHOLDER_NAME:
+        person.is_placeholder = False  # đã biết tên: thành hồ sơ bình thường
     _refresh_name(person)
     await _replace_lists(db, person.id, payload.changes, fields)
     await db.flush()
@@ -286,10 +392,22 @@ async def _relation(
         if parent is None or child is None:
             raise ApplyError("Người liên quan không còn tồn tại.")
         if creating:
-            db.add(ParentChild(parent_id=parent.id, child_id=child.id, kind=rel.kind))
+            direct = parent
+            if rel.gap > 1:
+                direct = await _placeholder_chain(
+                    db,
+                    parent,
+                    rel.gap - 1,
+                    rel.placeholder_gender,
+                    child.is_living,
+                    req,
+                    actor_id,
+                    ip,
+                )
+            db.add(ParentChild(parent_id=direct.id, child_id=child.id, kind=rel.kind))
             await db.flush()
             if parent.in_clan and parent.generation:
-                await renumber_subtree(db, child.id, parent.generation + 1)
+                await renumber_subtree(db, child.id, parent.generation + rel.gap)
         else:
             await db.execute(
                 delete(ParentChild).where(
@@ -532,7 +650,7 @@ async def _merge(
             setattr(keep, f, getattr(remove, f))
             filled.append(f)
     names = list(keep.alt_names or [])
-    for n in [remove.full_name, *(remove.alt_names or [])]:
+    for n in [] if remove.is_placeholder else [remove.full_name, *(remove.alt_names or [])]:
         if n and n != keep.full_name and n not in names:
             names.append(n)
     keep.alt_names = names
@@ -721,4 +839,6 @@ async def apply_request(
         return None
     if req.kind == RequestKind.MEDIA_UPLOAD:
         return await _media_upload(db, req, actor_id, ip)
+    if req.kind == RequestKind.ACCOUNT_LINK:
+        return await _account_link(db, req, actor_id, ip)
     raise ApplyError(f"Loại đề xuất chưa hỗ trợ: {req.kind}")

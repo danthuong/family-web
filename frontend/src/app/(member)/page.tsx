@@ -66,10 +66,10 @@ export default async function HomePage() {
               {clan?.founder_id ? "Xem cây gia phả" : isAdmin ? "Thêm Thủy tổ" : "Đề xuất Thủy tổ"}
             </Link>
             <Link
-              href={me?.person_id ? `/tree?root=${me.person_id}&focus=1` : "/people"}
+              href={me?.person_id ? `/tree?root=${me.person_id}&focus=1` : "/me#who"}
               className="text-lg font-medium underline decoration-line decoration-2 underline-offset-8 hover:decoration-ink"
             >
-              {me?.person_id ? "Tôi ở đâu trong cây?" : "Tìm người trong họ"}
+              {me?.person_id ? "Tôi ở đâu trong cây?" : "Bạn là ai trong cây?"}
             </Link>
           </div>
         </div>

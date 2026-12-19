@@ -42,7 +42,7 @@ export function PersonPicker({
       <div className="flex flex-col gap-1.5">
         <span className="font-medium">{label}</span>
         <div className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2">
-          <Avatar url={value.avatar_url} name={value.full_name} gender={value.gender} size={36} />
+          <Avatar url={value.avatar_url} name={value.is_placeholder ? "?" : value.full_name} gender={value.gender} size={36} />
           <div className="flex-1">
             <p className="font-medium">{value.full_name}</p>
             <p className="text-sm text-ink-soft">{personHint(value)}</p>
@@ -81,7 +81,7 @@ export function PersonPicker({
                   setResults([]);
                 }}
               >
-                <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={32} />
+                <Avatar url={p.avatar_url} name={p.is_placeholder ? "?" : p.full_name} gender={p.gender} size={32} />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{p.full_name}</span>

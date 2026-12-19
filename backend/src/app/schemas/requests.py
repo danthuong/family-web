@@ -13,6 +13,7 @@ class SubmitIn(StrictModel):
     payload: dict[str, Any]
     note: Annotated[str, Field(max_length=2000)] | None = None
     acknowledged: Annotated[list[Annotated[str, Field(max_length=300)]], Field(max_length=50)] = []
+    resubmit_of: uuid.UUID | None = None  # gửi lại đề xuất đã bị từ chối (sau khi sửa)
 
 
 class CheckIn(StrictModel):
@@ -36,6 +37,8 @@ class CandidateOut(BaseModel):
     generation: int | None
     score: int
     reasons: list[str]
+    placeholder: bool = False  # người "Chưa rõ tên" có thể chính là người đang nhập
+    context: str | None = None  # "Con ông A · cha của B"
 
 
 class CheckOut(BaseModel):
@@ -56,6 +59,7 @@ class RequestOut(BaseModel):
     reviewed_by_name: str | None
     reviewed_at: datetime | None
     review_note: str | None
+    resubmitted_from_id: uuid.UUID | None = None
     issue_count: int
     warning_count: int
 
@@ -83,6 +87,8 @@ class RequestDetail(RequestOut):
     acknowledged_issues: list[str]
     related_pending: list[uuid.UUID]
     persons: list[RelatedPerson]
+    previous: RequestOut | None = None  # lần gửi trước (nếu đây là bản gửi lại)
+    resubmitted_as_id: uuid.UUID | None = None  # bản gửi lại của đề xuất này (nếu có)
 
 
 class ReviewIn(StrictModel):

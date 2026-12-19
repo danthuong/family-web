@@ -39,8 +39,8 @@ async def test_family_terms(admin: AsyncClient) -> None:  # noqa: F811
     toi = await kid("Tôi", m, bo, 2, 1985, me)
     anh = await kid("Anh Ruột", m, bo, 1, 1982, me)
     em_gai = await kid("Em Gái", f, bo, 3, 1990, me)
-    con = await kid("Con Tôi", m, toi, 1, 2015)
-    chau_noi = await kid("Cháu Nội", f, con, 1, 2040)
+    con = await kid("Con Tôi", m, toi, 1, 2005)
+    chau_noi = await kid("Cháu Nội", f, con, 1, 2025)
     con_chu = await kid("Con Chú", m, chu, 1, 1980)  # lớn tuổi hơn Tôi nhưng nhánh em
     bac_ho = await kid("Bác Họ", m, bac, 1, 1960)  # con ông bác cả
     con_bac_ho = await kid("Con Bác Họ", f, bac_ho, 1, 1995)  # trẻ hơn nhưng nhánh trên

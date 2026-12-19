@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { IssueList } from "@/components/requests/IssueList";
-import { RequestBadges, RequestHistory } from "@/components/requests/RequestMeta";
+import { RequestBadges, RequestHistory, RequestLineage, resubmitHref } from "@/components/requests/RequestMeta";
 import { RequestView } from "@/components/requests/RequestView";
 import { WithdrawButton } from "@/components/requests/WithdrawButton";
 import { serverApi } from "@/lib/api/server";
@@ -28,6 +29,20 @@ export default async function RequestPage({ params }: PageProps<"/requests/[id]"
         <RequestView r={r} />
         <RequestHistory r={r} />
       </section>
+      <RequestLineage previous={r.previous} resubmittedAsId={r.resubmitted_as_id} base="/requests" />
+      {r.status === "rejected" && !r.resubmitted_as_id && resubmitHref(r) && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-5">
+          <p className="min-w-0 flex-1 text-ink-soft">
+            Đề xuất chưa được duyệt. Bạn có thể sửa lại theo nhận xét của ban quản trị rồi gửi lại.
+          </p>
+          <Link
+            href={resubmitHref(r)!}
+            className="press rounded-full bg-son px-5 py-2.5 font-semibold text-on-son transition-colors hover:bg-son-dark"
+          >
+            Sửa và gửi lại
+          </Link>
+        </div>
+      )}
       {r.issues.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="font-semibold">Kiểm tra tự động</h2>

@@ -4,30 +4,41 @@ import uuid
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, model_validator
 
+from app.core.normalize import (
+    CapLine300,
+    LineText,
+    NickText,
+    OptPersonName,
+    PersonName,
+    Phone,
+    PlaceText,
+    clean_line,
+    opt,
+)
 from app.models.enums import EducationLevel, Gender, ParentKind, UnionStatus
 from app.schemas.auth import StrictModel
 
 Year = Annotated[int, Field(ge=1, le=2200)]
 Month = Annotated[int, Field(ge=1, le=12)]
 Day = Annotated[int, Field(ge=1, le=31)]
-Short = Annotated[str, Field(max_length=200)]
-Place = Annotated[str, Field(max_length=300)]
 
 
 class EducationIn(StrictModel):
     level: EducationLevel
-    school: Place | None = None
-    major: Short | None = None
+    school: CapLine300 = None
+    major: LineText = None
     from_y: Year | None = None
     to_y: Year | None = None
     note: Annotated[str, Field(max_length=1000)] | None = None
 
 
 class DescriptionIn(StrictModel):
-    label: Annotated[str, Field(max_length=100)] | None = None
-    content: Annotated[str, Field(min_length=1, max_length=2000)]
+    label: Annotated[
+        Annotated[str, Field(max_length=100)] | None, AfterValidator(opt(clean_line))
+    ] = None
+    content: Annotated[str, Field(min_length=1, max_length=2000), AfterValidator(str.strip)]
 
 
 # Các trường được phép sửa qua đề xuất (thứ tự = thứ tự hiển thị trong so sánh).
@@ -69,10 +80,10 @@ EDITABLE_FIELDS = (
 class PersonData(StrictModel):
     """Dữ liệu hồ sơ. Khi sửa, chỉ những trường được gửi lên mới bị thay đổi."""
 
-    full_name: Annotated[str, Field(min_length=1, max_length=200)] | None = None
-    nickname: Short | None = None
-    taboo_name: Short | None = None
-    alt_names: Annotated[list[Short], Field(max_length=10)] | None = None
+    full_name: OptPersonName = None
+    nickname: NickText = None
+    taboo_name: OptPersonName = None
+    alt_names: Annotated[list[PersonName], Field(max_length=10)] | None = None
     gender: Gender | None = None
     birth_order: Annotated[int, Field(ge=1, le=50)] | None = None
 
@@ -90,14 +101,17 @@ class PersonData(StrictModel):
     memorial_lunar_m: Month | None = None
     memorial_lunar_d: Annotated[int, Field(ge=1, le=30)] | None = None
 
-    birth_place: Place | None = None
-    hometown: Place | None = None
-    residence: Place | None = None
-    burial_place: Place | None = None
-    occupation: Short | None = None
-    phone: Annotated[str, Field(max_length=50)] | None = None
-    email: Annotated[str, Field(max_length=320)] | None = None
-    address: Annotated[str, Field(max_length=500)] | None = None
+    birth_place: PlaceText = None
+    hometown: PlaceText = None
+    residence: PlaceText = None
+    burial_place: PlaceText = None
+    occupation: LineText = None
+    phone: Phone = None
+    email: Annotated[EmailStr | None, AfterValidator(lambda v: v.lower() if v else v)] = None
+    address: Annotated[
+        Annotated[str, Field(max_length=500)] | None,
+        AfterValidator(lambda v: clean_line(v) or None if v else v),
+    ] = None
     bio_md: Annotated[str, Field(max_length=20000)] | None = None
     avatar_media_id: uuid.UUID | None = None
 
@@ -106,42 +120,97 @@ class PersonData(StrictModel):
 
     @model_validator(mode="after")
     def _dates(self) -> "PersonData":
+        today = date.today()
+        label = {"birth": "Ngày sinh", "death": "Ngày mất"}
         for prefix in ("birth", "death"):
-            d, m = getattr(self, f"{prefix}_d"), getattr(self, f"{prefix}_m")
+            y, m, d = (getattr(self, f"{prefix}_{k}") for k in "ymd")
+            lunar = bool(getattr(self, f"{prefix}_lunar"))
             if d is not None and m is None:
-                raise ValueError(f"{prefix}: có ngày thì phải có tháng")
+                raise ValueError(f"{label[prefix]}: có ngày thì phải có tháng.")
+            if y is not None and y > today.year:
+                raise ValueError(f"{label[prefix]}: năm {y} chưa tới.")
+            if d is not None and m is not None:
+                if lunar:
+                    if d > 30:
+                        raise ValueError(f"{label[prefix]}: tháng âm lịch chỉ có tối đa 30 ngày.")
+                else:
+                    try:
+                        real = date(
+                            y or 2000, m, d
+                        )  # 2000 là năm nhuận: chấp nhận 29/2 khi chưa rõ năm
+                    except ValueError:
+                        raise ValueError(f"{label[prefix]}: ngày {d}/{m} không tồn tại.") from None
+                    if y is not None and real > today:
+                        raise ValueError(f"{label[prefix]}: ngày {d}/{m}/{y} chưa tới.")
+        by, dy = self.birth_y, self.death_y
+        if by is not None and dy is not None:
+            if dy < by:
+                raise ValueError("Năm mất không thể trước năm sinh.")
+            if dy - by > 120:
+                raise ValueError("Sống hơn 120 năm: kiểm tra lại năm sinh và năm mất.")
+        has_death = dy is not None or self.death_m is not None
+        if has_death and self.is_living:
+            raise ValueError("Đã có ngày mất thì không thể đánh dấu còn sống.")
+        if has_death and self.is_living is None:
+            self.is_living = False  # nhập ngày mất = đã mất (được tính là trường đã gửi)
         return self
 
 
-RelationType = Literal["root", "child_of", "spouse_of", "parent_of"]
+RelationType = Literal["root", "child_of", "spouse_of", "parent_of", "descendant_of", "unattached"]
+PLACEHOLDER_NAME = "Chưa rõ tên"
 
 
 class NewPersonRelation(StrictModel):
-    """Người mới được gắn vào cây thế nào."""
+    """Người mới được gắn vào cây thế nào.
+
+    - descendant_of: thuộc nhánh của `person_id`, cách `gap` đời (biết ông mà chưa biết cha):
+      các đời ở giữa được tạo thành người "Chưa rõ tên" để số đời và xưng hô vẫn đúng.
+    - unattached: chưa biết nối vào đâu — vào danh sách "Nhánh chờ nối" để admin nối sau.
+    """
 
     type: RelationType
-    person_id: uuid.UUID | None = None  # người đã có trong cây (bắt buộc trừ khi type = root)
+    person_id: uuid.UUID | None = None  # người đã có trong cây (trừ root/unattached)
     other_parent_id: uuid.UUID | None = None  # child_of: cha/mẹ còn lại (vợ/chồng của person_id)
     parent_kind: ParentKind = ParentKind.BIOLOGICAL
     union_ordinal: Annotated[int, Field(ge=1, le=20)] | None = None
     union_status: UnionStatus = UnionStatus.MARRIED
+    gap: Annotated[int, Field(ge=2, le=6)] | None = None  # descendant_of: 2 = cháu, 3 = chắt...
+    # Giới tính những người "Chưa rõ tên" ở giữa (con trai → bên nội, con gái → bên ngoại).
+    placeholder_gender: Gender = Gender.UNKNOWN
 
     @model_validator(mode="after")
     def _need_person(self) -> "NewPersonRelation":
-        if self.type != "root" and self.person_id is None:
+        if self.type in ("root", "unattached"):
+            if self.person_id is not None:
+                raise ValueError("Không cần chọn người liên quan cho kiểu quan hệ này.")
+        elif self.person_id is None:
             raise ValueError("Cần chọn người liên quan trong cây.")
+        if self.type == "descendant_of":
+            if self.gap is None:
+                raise ValueError("Cần chọn cách mấy đời.")
+        elif self.gap is not None:
+            raise ValueError("Chỉ chọn số đời khi người này là cháu/chắt của người đã chọn.")
+        if self.other_parent_id is not None and self.type != "child_of":
+            raise ValueError("Chỉ chọn cha/mẹ còn lại khi thêm con.")
         return self
 
 
 class PersonCreatePayload(StrictModel):
     person: PersonData
     relation: NewPersonRelation
+    link_me: bool = False  # "đây là tôi": duyệt xong thì gắn hồ sơ này vào tài khoản người gửi
 
     @model_validator(mode="after")
     def _required(self) -> "PersonCreatePayload":
         if not self.person.full_name or self.person.gender is None:
             raise ValueError("Cần họ tên và giới tính.")
         return self
+
+
+class AccountLinkPayload(StrictModel):
+    """ "Tôi là người này trong cây": duyệt xong thì gắn hồ sơ vào tài khoản người gửi."""
+
+    person_id: uuid.UUID
 
 
 class PersonUpdatePayload(StrictModel):
@@ -167,6 +236,9 @@ class ParentChildRel(StrictModel):
     parent_id: uuid.UUID
     child_id: uuid.UUID
     kind: ParentKind = ParentKind.BIOLOGICAL
+    # Nối làm cháu/chắt: parent_id là ông/bà/cụ, các đời ở giữa tạo thành người "Chưa rõ tên".
+    gap: Annotated[int, Field(ge=1, le=6)] = 1
+    placeholder_gender: Gender = Gender.UNKNOWN
 
 
 class UnionRel(StrictModel):
@@ -205,6 +277,9 @@ class PersonSummary(BaseModel):
     birth_d: int | None = None
     context: str | None = None  # "Con ông A và bà B" / "Vợ ông X"
     namesake_count: int = 0  # số người khác có cùng họ tên (không dấu)
+    is_placeholder: bool = False  # người "Chưa rõ tên" giữ chỗ một đời chưa biết
+    # Con thứ mấy: cùng một khoá với kinship.senior() để cây xếp anh/chị bên trái, em bên phải.
+    birth_order: int | None = None
 
 
 class EducationOut(EducationIn):
@@ -247,6 +322,7 @@ class PersonOut(PersonSummary):
     version: int
     descendant_count: int
     linked_user_name: str | None = None
+    pending_count: int = 0  # số đề xuất đang chờ duyệt liên quan tới hồ sơ này
 
 
 class ParentOut(BaseModel):
@@ -279,6 +355,13 @@ class RelativesOut(BaseModel):
 class PersonPage(BaseModel):
     items: list[PersonSummary]
     total: int
+
+
+class LooseBranch(BaseModel):
+    """Một nhánh chưa nối vào cây chính (người đứng đầu nhánh + số người trong nhánh)."""
+
+    person: PersonSummary
+    size: int
 
 
 class TreeNode(PersonSummary):

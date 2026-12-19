@@ -4,6 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
+from app.core.normalize import PlaceText
 from app.models.enums import PostCategory
 from app.schemas.auth import StrictModel
 from app.schemas.media import MediaOut
@@ -22,7 +23,7 @@ class PostCreatePayload(StrictModel):
     excerpt: Excerpt | None = None
     body_md: Body = ""
     event_date: date | None = None
-    event_place: Place | None = None
+    event_place: PlaceText = None
     cover_media_id: uuid.UUID | None = None
     # Ảnh/tài liệu đính kèm, theo thứ tự hiển thị.
     media_ids: Annotated[list[uuid.UUID], Field(max_length=30)] = []

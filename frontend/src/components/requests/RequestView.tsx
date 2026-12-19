@@ -18,7 +18,10 @@ const REL_LABELS: Record<string, string> = {
   child_of: "là con của",
   spouse_of: "là vợ/chồng của",
   parent_of: "là cha/mẹ của",
+  descendant_of: "là cháu/chắt của",
+  unattached: "— chưa rõ nối vào nhánh nào",
 };
+const GAP_WORD: Record<number, string> = { 2: "cháu", 3: "chắt", 4: "chút", 5: "chít" };
 
 function PersonLink({ id, names }: { id: unknown; names: Record<string, string> }) {
   if (typeof id !== "string") return null;
@@ -49,7 +52,10 @@ export function RequestView({ r }: { r: RequestDetail }) {
     return (
       <div className="flex flex-col gap-4">
         <p>
-          Thêm <strong>{String(person.full_name ?? "")}</strong> {REL_LABELS[String(rel.type)] ?? ""}{" "}
+          Thêm <strong>{String(person.full_name ?? "")}</strong>{" "}
+          {rel.type === "descendant_of" && typeof rel.gap === "number"
+            ? `là ${GAP_WORD[rel.gap] ?? `hậu duệ cách ${rel.gap} đời`} của`
+            : (REL_LABELS[String(rel.type)] ?? "")}{" "}
           <PersonLink id={rel.person_id} names={names} />
           {rel.other_parent_id ? (
             <>
@@ -59,8 +65,24 @@ export function RequestView({ r }: { r: RequestDetail }) {
           ) : null}
           .
         </p>
+        {rel.type === "descendant_of" && typeof rel.gap === "number" && (
+          <p className="text-sm text-ink-soft">
+            {rel.gap - 1} đời ở giữa sẽ được tạo là người “Chưa rõ tên”
+            {rel.placeholder_gender === "male" ? " (con trai)" : rel.placeholder_gender === "female" ? " (con gái)" : ""}.
+          </p>
+        )}
+        {payload.link_me ? <p className="text-sm text-ink-soft">Người gửi cho biết đây là chính mình — duyệt xong sẽ gắn vào tài khoản của họ.</p> : null}
         <FieldTable data={person} />
       </div>
+    );
+  }
+
+  if (r.kind === "account_link") {
+    return (
+      <p>
+        <strong>{r.submitted_by_name}</strong> cho biết mình là <PersonLink id={payload.person_id} names={names} /> trong cây và xin gắn hồ sơ
+        này vào tài khoản.
+      </p>
     );
   }
 

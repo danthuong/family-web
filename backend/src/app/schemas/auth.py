@@ -2,6 +2,7 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.core.normalize import PersonName
 from app.core.security import PASSWORD_MAX
 from app.models.enums import UserRole, UserStatus
 
@@ -16,7 +17,7 @@ class RegisterIn(StrictModel):
     email: EmailStr = Field(max_length=254)
     # Không strip mật khẩu: độ dài được kiểm tra lại trong password_problem().
     password: str = Field(max_length=PASSWORD_MAX)
-    full_name: str = Field(min_length=2, max_length=200)
+    full_name: PersonName
 
     @field_validator("email")
     @classmethod

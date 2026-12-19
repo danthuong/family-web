@@ -16,14 +16,20 @@ export function describeNotification(n: Notification, isAdmin: boolean): { text:
   const userHref = isAdmin ? "/admin/users" : null;
 
   switch (n.type) {
-    case "request.submitted":
-      return { text: `${actor} gửi đề xuất ${kind}${target ? `: ${target}` : ""}.`, href: reqHref };
+    case "request.submitted": {
+      const again = d.resubmitted ? " (đã sửa, gửi lại)" : "";
+      const warn = typeof d.warning_count === "number" && d.warning_count > 0 ? ` — ${d.warning_count} cảnh báo cần xem kỹ` : "";
+      return { text: `${actor} gửi${again} đề xuất ${kind}${target ? `: ${target}` : ""}${warn}.`, href: reqHref };
+    }
     case "request.self_approved":
       return { text: `${actor} đã ${kind}${target ? `: ${target}` : ""} (quản trị viên tự duyệt).`, href: reqHref };
     case "request.approved":
       return { text: `${actor} đã duyệt đề xuất ${kind}${target ? ` (${target})` : ""}${note}.`, href: reqHref };
     case "request.rejected":
-      return { text: `${actor} đã từ chối đề xuất ${kind}${target ? ` (${target})` : ""}${note}.`, href: reqHref };
+      return {
+        text: `${actor} đã từ chối đề xuất ${kind}${target ? ` (${target})` : ""}${note}.${isAdmin ? "" : " Bạn có thể sửa và gửi lại."}`,
+        href: reqHref,
+      };
     case "user.pending":
       return { text: `Tài khoản mới chờ duyệt: ${target} (${s(d.target_email)}).`, href: "/admin/users?filter=pending" };
     case "user.approved":

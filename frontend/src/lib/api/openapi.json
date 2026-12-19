@@ -1164,6 +1164,84 @@
         }
       }
     },
+    "/api/people/suggestions": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Suggestions",
+        "description": "Các giá trị đã nhập nhiều nhất, để gợi ý khi gõ (nghề nghiệp, trường, ngành).",
+        "operationId": "suggestions_api_people_suggestions_get",
+        "parameters": [
+          {
+            "name": "field",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "occupation",
+                "school",
+                "major"
+              ],
+              "type": "string",
+              "title": "Field"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Suggestions Api People Suggestions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/people/unattached": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Unattached",
+        "description": "\"Nhánh chờ nối\": người trong họ không có cha mẹ trong cây mà không phải Thủy tổ.",
+        "operationId": "unattached_api_people_unattached_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LooseBranch"
+                  },
+                  "type": "array",
+                  "title": "Response Unattached Api People Unattached Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/people/{person_id}": {
       "get": {
         "tags": [
@@ -3576,6 +3654,22 @@
             },
             "type": "array",
             "title": "Reasons"
+          },
+          "placeholder": {
+            "type": "boolean",
+            "title": "Placeholder",
+            "default": false
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
           }
         },
         "type": "object",
@@ -4240,7 +4334,6 @@
           "full_name": {
             "type": "string",
             "maxLength": 200,
-            "minLength": 2,
             "title": "Full Name"
           },
           "person_id": {
@@ -4367,6 +4460,24 @@
           "code"
         ],
         "title": "LoginMfaIn"
+      },
+      "LooseBranch": {
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/PersonSummary"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "person",
+          "size"
+        ],
+        "title": "LooseBranch",
+        "description": "Một nhánh chưa nối vào cây chính (người đứng đầu nhánh + số người trong nhánh)."
       },
       "MeOut": {
         "properties": {
@@ -5010,6 +5121,22 @@
             "title": "Namesake Count",
             "default": 0
           },
+          "is_placeholder": {
+            "type": "boolean",
+            "title": "Is Placeholder",
+            "default": false
+          },
+          "birth_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Order"
+          },
           "next_memorial": {
             "anyOf": [
               {
@@ -5055,17 +5182,6 @@
             },
             "type": "array",
             "title": "Alt Names"
-          },
-          "birth_order": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Birth Order"
           },
           "birth_lunar": {
             "type": "boolean",
@@ -5270,6 +5386,11 @@
               }
             ],
             "title": "Linked User Name"
+          },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count",
+            "default": 0
           }
         },
         "type": "object",
@@ -5285,9 +5406,9 @@
           "in_clan",
           "birth_m",
           "birth_d",
+          "birth_order",
           "taboo_name",
           "alt_names",
-          "birth_order",
           "birth_lunar",
           "birth_approx",
           "death_m",
@@ -5467,6 +5588,22 @@
             "type": "integer",
             "title": "Namesake Count",
             "default": 0
+          },
+          "is_placeholder": {
+            "type": "boolean",
+            "title": "Is Placeholder",
+            "default": false
+          },
+          "birth_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Order"
           }
         },
         "type": "object",
@@ -5943,7 +6080,6 @@
           "full_name": {
             "type": "string",
             "maxLength": 200,
-            "minLength": 2,
             "title": "Full Name"
           }
         },
@@ -6104,6 +6240,14 @@
               }
             ],
             "title": "Via"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "default": []
           }
         },
         "type": "object",
@@ -6256,6 +6400,18 @@
             ],
             "title": "Review Note"
           },
+          "resubmitted_from_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resubmitted From Id"
+          },
           "issue_count": {
             "type": "integer",
             "title": "Issue Count"
@@ -6306,6 +6462,28 @@
             },
             "type": "array",
             "title": "Persons"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resubmitted_as_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resubmitted As Id"
           }
         },
         "type": "object",
@@ -6343,7 +6521,8 @@
           "relation_delete",
           "media_upload",
           "person_merge",
-          "post_create"
+          "post_create",
+          "account_link"
         ],
         "title": "RequestKind"
       },
@@ -6448,6 +6627,18 @@
               }
             ],
             "title": "Review Note"
+          },
+          "resubmitted_from_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resubmitted From Id"
           },
           "issue_count": {
             "type": "integer",
@@ -6681,6 +6872,18 @@
             "maxItems": 50,
             "title": "Acknowledged",
             "default": []
+          },
+          "resubmit_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resubmit Of"
           }
         },
         "additionalProperties": false,
@@ -6902,6 +7105,22 @@
             "type": "integer",
             "title": "Namesake Count",
             "default": 0
+          },
+          "is_placeholder": {
+            "type": "boolean",
+            "title": "Is Placeholder",
+            "default": false
+          },
+          "birth_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Order"
           },
           "child_count": {
             "type": "integer",

@@ -4,6 +4,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, EmailStr, Field
 
+from app.core.normalize import PersonName
 from app.models.enums import UserRole, UserStatus
 from app.schemas.auth import StrictModel
 
@@ -78,5 +79,5 @@ class ReauthIn(StrictModel):
 
 class InviteIn(StrictModel):
     email: EmailStr = Field(max_length=254)
-    full_name: str = Field(min_length=2, max_length=200)
+    full_name: PersonName
     person_id: uuid.UUID | None = None

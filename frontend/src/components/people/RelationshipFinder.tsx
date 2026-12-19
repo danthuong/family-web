@@ -39,8 +39,10 @@ export function RelationshipResult({ r }: { r: RelationshipOut }) {
   if (!r.found) {
     return (
       <p className="rounded-3xl border border-dashed border-line p-8 text-lg text-ink-soft">
-        Chưa xác định được quan hệ giữa <b className="text-ink">{r.a.full_name}</b> và <b className="text-ink">{r.b.full_name}</b>.
-        Có thể hai người không cùng huyết thống, hoặc chỉ liên quan qua nhiều lớp thông gia, hoặc cây còn thiếu người nối giữa.
+        Chưa xác định được quan hệ giữa <b className="text-ink">{r.a.full_name}</b> và <b className="text-ink">{r.b.full_name}</b>.{" "}
+        {r.notes?.length
+          ? r.notes.join(" ")
+          : "Có thể hai người không cùng huyết thống, hoặc chỉ liên quan qua nhiều lớp thông gia, hoặc cây còn thiếu người nối giữa."}
       </p>
     );
   }
@@ -50,14 +52,24 @@ export function RelationshipResult({ r }: { r: RelationshipOut }) {
         <Statement who={r.a} other={r.b} term={r.a_to_b} calls={r.a_calls_b} />
         <Statement who={r.b} other={r.a} term={r.b_to_a} calls={r.b_calls_a} />
       </div>
+      {r.notes && r.notes.length > 0 && (
+        <ul className="flex flex-col gap-1.5 rounded-2xl border border-line bg-paper px-5 py-4 text-ink-soft">
+          {r.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
       {r.path.length > 1 && (
         <section>
           <h2 className="text-xl font-bold">Đường nối trong gia phả</h2>
           <ol className="mt-4 flex flex-col">
             {r.path.map((p, i) => (
               <li key={`${p.id}-${i}`} className="flex flex-col">
-                <Link href={`/people/${p.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 hover:bg-paper-dark">
-                  <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={40} />
+                <Link
+                  href={`/people/${p.id}`}
+                  className={`flex items-center gap-3 rounded-2xl border bg-surface px-4 py-3 hover:bg-paper-dark ${p.is_placeholder ? "border-dashed border-ink-soft/40" : "border-line"}`}
+                >
+                  <Avatar url={p.avatar_url} name={p.is_placeholder ? "?" : p.full_name} gender={p.gender} size={40} />
                   <div className="min-w-0">
                     <p className="font-semibold">{p.full_name}</p>
                     <p className="truncate text-sm text-ink-soft">{personHint(p)}</p>

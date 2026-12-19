@@ -32,22 +32,32 @@ const SELECT =
  * - Admin: đăng ngay / lưu nháp / sửa (gọi thẳng /api/admin/posts).
  * - Member: gửi đề xuất (post_create) → ban quản trị duyệt.
  */
-export function PostForm({ isAdmin, post }: { isAdmin: boolean; post?: PostOut }) {
+export function PostForm({
+  isAdmin,
+  post,
+  resubmit,
+}: {
+  isAdmin: boolean;
+  post?: PostOut;
+  // Sửa & gửi lại đề xuất bản tin đã bị từ chối (ảnh cũ đã bị gỡ khi từ chối).
+  resubmit?: { id: string; payload: Record<string, unknown> } | null;
+}) {
   const router = useRouter();
+  const old = (resubmit?.payload ?? {}) as Partial<Record<keyof Values, string | null>>;
   const [v, setV] = useState<Values>({
-    title: post?.title ?? "",
-    category: post?.category ?? "announcement",
-    excerpt: post?.excerpt ?? "",
-    body_md: post?.body_md ?? "",
-    event_date: post?.event_date ?? "",
-    event_place: post?.event_place ?? "",
+    title: post?.title ?? old.title ?? "",
+    category: post?.category ?? (old.category as PostCategory | undefined) ?? "announcement",
+    excerpt: post?.excerpt ?? old.excerpt ?? "",
+    body_md: post?.body_md ?? old.body_md ?? "",
+    event_date: post?.event_date ?? old.event_date ?? "",
+    event_place: post?.event_place ?? old.event_place ?? "",
     pinned: post?.pinned ?? false,
   });
   const [cover, setCover] = useState<Attached[]>(post?.cover ? [{ media: post.cover, caption: "" }] : []);
   const [files, setFiles] = useState<Attached[]>((post?.media ?? []).map((media) => ({ media, caption: "" })));
   const [uploading, setUploading] = useState(0);
   const busy = (b: boolean) => setUploading((n) => n + (b ? 1 : -1));
-  const proposal = useSubmitRequest(false);
+  const proposal = useSubmitRequest(false, resubmit?.id);
   const idem = useIdempotencyKey();
   const [notify, setNotify] = useState(true);
   const [preview, setPreview] = useState(false);

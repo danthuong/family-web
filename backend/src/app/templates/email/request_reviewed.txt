@@ -5,4 +5,7 @@ Chào {{ full_name }},
 {% if note %}
 Ghi chú của ban quản trị: {{ note }}
 {% endif %}
+{% if not approved %}
+Bạn có thể mở đề xuất, bấm "Sửa và gửi lại" để chỉnh theo nhận xét rồi gửi lại.
+{% endif %}
 Xem các đề xuất của bạn tại: {{ app_url }}/me/requests

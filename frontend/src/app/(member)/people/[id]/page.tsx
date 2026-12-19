@@ -5,7 +5,8 @@ import ReactMarkdown from "react-markdown";
 import { Avatar } from "@/components/people/Avatar";
 import { PersonRow } from "@/components/people/PersonRow";
 import { MediaGallery } from "@/components/media/MediaGallery";
-import { DeletePerson, LinkExisting, MergePerson, RemoveRelation } from "@/components/people/ProfileActions";
+import { ClaimProfile, DeletePerson, LinkExisting, MergePerson, RemoveRelation } from "@/components/people/ProfileActions";
+import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { serverApi } from "@/lib/api/server";
 import { formatDate } from "@/lib/format";
@@ -36,6 +37,20 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
     : p.memorial_lunar_m
       ? `Tháng ${p.memorial_lunar_m} âm lịch`
       : null;
+  const editHref = (section: string) => `/people/${p.id}/edit#${section}`;
+  const editLabel = p.is_placeholder ? "Bổ sung" : isAdmin ? "Sửa" : "Đề xuất sửa";
+  // Trường chưa nhập: không hiện ô trống, nhưng liệt kê để ai biết thì bổ sung.
+  const wanted: [string, unknown][] = [
+    ["năm sinh", p.birth_y],
+    ["nơi sinh", p.birth_place],
+    ["quê quán", p.hometown],
+    ["nghề nghiệp", p.occupation],
+    ...(p.in_clan ? ([["con thứ mấy", p.birth_order]] as [string, unknown][]) : []),
+    ...(p.is_living
+      ? ([["nơi ở", p.residence], ["điện thoại", p.phone], ["địa chỉ", p.address]] as [string, unknown][])
+      : ([["năm mất", p.death_y], ["nơi an táng", p.burial_place]] as [string, unknown][])),
+  ];
+  const missing = wanted.filter(([, val]) => val == null || val === "").map(([k]) => k);
   const facts: [string, string | null | undefined][] = [
     ["Giới tính", GENDER_LABELS[p.gender]],
     ["Đời thứ", p.generation ? String(p.generation) : null],
@@ -64,6 +79,32 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
 
   return (
     <div className="flex flex-col gap-6">
+      {(p.pending_count ?? 0) > 0 && (
+        <Alert kind="info">
+          Đang có {p.pending_count} đề xuất chờ duyệt cho hồ sơ này
+          {isAdmin ? (
+            <>
+              {" "}—{" "}
+              <Link href="/admin/requests" className="font-semibold text-son underline">
+                xem hàng chờ
+              </Link>
+            </>
+          ) : (
+            " — ban quản trị sẽ xem xét. Bạn vẫn có thể đề xuất thêm nếu biết thông tin khác."
+          )}
+        </Alert>
+      )}
+      {p.is_placeholder && (
+        <Alert kind="info">
+          <strong>Người chưa rõ tên.</strong> Hồ sơ này được tạo để giữ đúng số đời giữa{" "}
+          {rel.parents[0] ? rel.parents[0].person.full_name : "đời trên"} và{" "}
+          {rel.children.map((c) => c.person.full_name).join(", ") || "đời dưới"}. Nếu bạn biết người này là ai, hãy{" "}
+          <Link href={`/people/${p.id}/edit`} className="font-semibold text-son underline">
+            bổ sung thông tin
+          </Link>
+          .
+        </Alert>
+      )}
       <section className="flex flex-col gap-6 rounded-[20px] border border-line bg-surface p-6 sm:flex-row sm:items-center sm:gap-8 sm:p-8">
         <div className="relative shrink-0 self-start sm:self-center">
           <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={120} />
@@ -80,8 +121,9 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
               .filter(Boolean)
               .join(" · ")}
           </p>
-          {(!p.in_clan || !p.is_living || p.linked_user_name) && (
+          {(!p.in_clan || !p.is_living || p.linked_user_name || p.is_placeholder) && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
+              {p.is_placeholder && <Badge>Chưa rõ tên</Badge>}
               {!p.in_clan && <Badge>Dâu/rể</Badge>}
               {!p.is_living && <Badge tone="bronze">Đã mất</Badge>}
               {p.linked_user_name && <span className="text-sm text-ink-soft">Tài khoản: {p.linked_user_name}</span>}
@@ -89,8 +131,9 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
           )}
           <div className="mt-6 flex flex-wrap gap-2">
             <Link href={`/people/${p.id}/edit`} className="press rounded-full bg-son px-5 py-2.5 font-semibold text-on-son transition-colors hover:bg-son-dark">
-              {isAdmin ? "Sửa thông tin" : "Đề xuất sửa"}
+              {p.is_placeholder ? "Bổ sung thông tin" : isAdmin ? "Sửa thông tin" : "Đề xuất sửa"}
             </Link>
+            {!me.person_id && !p.linked_user_name && !p.is_placeholder && <ClaimProfile person={p} isAdmin={isAdmin} />}
             <Link href={`/tree?root=${p.id}`} className="press rounded-full border border-line px-5 py-2.5 font-semibold transition-colors hover:bg-paper-dark">
               Xem trên cây
             </Link>
@@ -108,7 +151,7 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="flex flex-col gap-6">
-          <Section title="Thông tin">
+          <Section title="Thông tin" action={{ href: editHref("co-ban"), label: editLabel }}>
             <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
               {facts
                 .filter(([, v]) => v)
@@ -119,10 +162,20 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
                   </div>
                 ))}
             </dl>
+            {missing.length > 0 && (
+              <p className="border-t border-line pt-3 text-sm text-ink-soft">
+                Chưa có {missing.join(", ")}.{" "}
+                <Link href={editHref("co-ban")} className="font-semibold text-son hover:underline">
+                  {isAdmin ? "Bổ sung" : "Đề xuất bổ sung"}
+                </Link>
+              </p>
+            )}
           </Section>
 
-          {p.education.length > 0 && (
-            <Section title="Học vấn">
+          <Section title="Học vấn" action={p.education.length ? { href: editHref("hoc-van"), label: editLabel } : undefined}>
+            {p.education.length === 0 ? (
+              <Empty href={editHref("hoc-van")} verb={isAdmin ? "Thêm" : "Đề xuất thêm"} what="học vấn" />
+            ) : (
               <ul className="flex flex-col gap-3">
                 {p.education.map((e, i) => (
                   <li key={i} className="border-l-2 border-bronze pl-3">
@@ -136,11 +189,13 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
                   </li>
                 ))}
               </ul>
-            </Section>
-          )}
+            )}
+          </Section>
 
-          {p.descriptions.length > 0 && (
-            <Section title="Mô tả">
+          <Section title="Mô tả" action={p.descriptions.length ? { href: editHref("mo-ta"), label: editLabel } : undefined}>
+            {p.descriptions.length === 0 ? (
+              <Empty href={editHref("mo-ta")} verb={isAdmin ? "Thêm" : "Đề xuất thêm"} what="dòng mô tả (công tác, thành tích…)" />
+            ) : (
               <ul className="flex flex-col gap-2">
                 {p.descriptions.map((d, i) => (
                   <li key={i}>
@@ -149,16 +204,18 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
                   </li>
                 ))}
               </ul>
-            </Section>
-          )}
+            )}
+          </Section>
 
-          {p.bio_md && (
-            <Section title="Tiểu sử">
+          <Section title="Tiểu sử" action={p.bio_md ? { href: editHref("tieu-su"), label: editLabel } : undefined}>
+            {p.bio_md ? (
               <div className="prose-giapha">
                 <ReactMarkdown skipHtml>{p.bio_md}</ReactMarkdown>
               </div>
-            </Section>
-          )}
+            ) : (
+              <Empty href={editHref("tieu-su")} verb={isAdmin ? "Viết" : "Đề xuất"} what="tiểu sử, kỷ niệm về người này" />
+            )}
+          </Section>
 
           <Section title={`Ảnh & tư liệu${album?.total ? ` (${album.total})` : ""}`}>
             {album && album.items.length > 0 ? (
@@ -221,6 +278,7 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
               </Rel>
             ))}
             <AddLink href={`/people/new?type=child_of&person=${p.id}`}>{verb} con</AddLink>
+            <AddLink href={`/people/new?type=descendant_of&person=${p.id}`}>{verb} cháu/chắt (chưa rõ đời ở giữa)</AddLink>
           </Section>
 
           {rel.siblings.length > 0 && (
@@ -242,12 +300,39 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: { href: string; label: string };
+  children: React.ReactNode;
+}) {
   return (
     <section className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
-      <h2 className="tracking-tight text-xl font-bold text-ink">{title}</h2>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="tracking-tight text-xl font-bold text-ink">{title}</h2>
+        {action && (
+          <Link href={action.href} className="shrink-0 text-sm font-semibold text-son hover:underline">
+            {action.label}
+          </Link>
+        )}
+      </div>
       {children}
     </section>
+  );
+}
+
+/** Mục chưa có thông tin: nói rõ là chưa có và mời bổ sung. */
+function Empty({ href, verb, what }: { href: string; verb: string; what: string }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-ink-soft">Chưa có thông tin.</p>
+      <AddLink href={href}>
+        {verb} {what}
+      </AddLink>
+    </div>
   );
 }
 

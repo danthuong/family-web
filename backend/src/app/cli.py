@@ -2,6 +2,7 @@
 
 uv run python -m app.cli create-admin
 uv run python -m app.cli reset-2fa --email ai@example.com   # khi mất điện thoại
+uv run python -m app.cli normalize-data [--apply]           # chuẩn hoá tên, SĐT, địa danh đã nhập
 """
 
 import argparse
@@ -16,7 +17,7 @@ from app.db.base import utcnow
 from app.db.session import SessionLocal
 from app.models import User
 from app.models.enums import UserRole, UserStatus
-from app.services import totp
+from app.services import normalize_data, totp
 from app.services.audit import audit
 from app.services.sessions import revoke_all
 
@@ -61,6 +62,30 @@ async def reset_2fa(email: str) -> bool:
         return True
 
 
+async def normalize(apply_changes: bool) -> None:
+    async with SessionLocal() as db:
+        changes = await normalize_data.plan(db)
+        fixable = [c for c in changes if c.error is None]
+        manual = [c for c in changes if c.error is not None]
+        for c in fixable:
+            print(f"  [{c.entity}] {c.label} · {c.field}: {c.old!r} → {c.new!r}")
+        if manual:
+            print("\nCần sửa tay (không tự chuẩn hoá được):")
+            for c in manual:
+                print(f"  [{c.entity}] {c.label} · {c.field}: {c.old!r} — {c.error}")
+        print(f"\n{len(fixable)} thay đổi tự động, {len(manual)} chỗ cần sửa tay.")
+        if not apply_changes or not fixable:
+            if fixable:
+                print("Chạy lại với --apply để áp dụng.")
+            return
+        if input("Áp dụng các thay đổi trên? [y/N] ").strip().lower() != "y":
+            sys.exit("Đã huỷ.")
+        n = normalize_data.apply(fixable)
+        audit(db, action="data.normalized", entity="system", after={"changes": n})
+        await db.commit()
+        print(f"Đã áp dụng {n} thay đổi.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -69,7 +94,13 @@ def main() -> None:
     p.add_argument("--name")
     r = sub.add_parser("reset-2fa", help="Tắt 2FA của một tài khoản (người đó thiết lập lại)")
     r.add_argument("--email", required=True)
+    n = sub.add_parser("normalize-data", help="Chuẩn hoá tên, số điện thoại, địa danh đã nhập")
+    n.add_argument("--apply", action="store_true", help="Áp dụng (mặc định chỉ xem trước)")
     args = parser.parse_args()
+
+    if args.command == "normalize-data":
+        asyncio.run(normalize(args.apply))
+        return
 
     if args.command == "reset-2fa":
         email = args.email.strip().lower()

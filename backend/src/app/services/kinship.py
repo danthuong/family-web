@@ -48,6 +48,11 @@ def senior(x: P, y: P) -> bool | None:
     return None
 
 
+def _side(p: P) -> str:
+    """Bên nội/ngoại theo cha/mẹ trên đường đi lên; chưa rõ giới tính → "nội/ngoại"."""
+    return "nội" if _male(p) else "ngoại" if _female(p) else "nội/ngoại"
+
+
 def _gendered(p: P, male: str, female: str, unknown: str) -> str:
     return male if _male(p) else female if _female(p) else unknown
 
@@ -71,11 +76,11 @@ def blood_term(path_a: list[P], path_b: list[P]) -> str:
     if da == 0:  # B là hậu duệ của A
         if db == 1:
             return _gendered(b, "con trai", "con gái", "con")
-        side = "nội" if _male(path_b[db - 1]) else "ngoại"
+        side = _side(path_b[db - 1])
         names = {2: f"cháu {side}", 3: "chắt", 4: "chút", 5: "chít"}
         return names.get(db, f"hậu duệ đời thứ {db}")
 
-    side = "nội" if _male(path_a[1]) else "ngoại"
+    side = _side(path_a[1])
     if db == 0:  # B là tổ tiên của A
         if da == 1:
             return _gendered(b, "bố", "mẹ", "bố/mẹ")
@@ -320,3 +325,34 @@ async def relate(db: AsyncSession, a: Person, b: Person) -> Found | None:
     if not candidates:
         return None
     return min(candidates, key=lambda f: len(f.path))
+
+
+def notes(found: Found) -> list[str]:
+    """Ghi chú khi kết quả dựa trên thông tin còn thiếu."""
+    out: list[str] = []
+    gaps = [p for p in found.path[1:-1] if getattr(p, "is_placeholder", False)]
+    if gaps:
+        out.append(
+            f"Tính qua {len(gaps)} người chưa rõ tên (đời ở giữa chưa có thông tin) — "
+            "số đời vẫn đúng."
+        )
+    if "nội/ngoại" in found.a_to_b + found.b_to_a:
+        out.append("Chưa rõ bên nội hay bên ngoại vì chưa biết giới tính người ở giữa.")
+    if "chưa rõ thứ bậc" in found.a_to_b + found.b_to_a or " hoặc " in found.a_to_b:
+        out.append(
+            "Chưa rõ ai vai trên: cần thứ tự con hoặc năm sinh của hai người con ở chỗ "
+            "hai nhánh tách ra."
+        )
+    return out
+
+
+async def in_main_tree(db: AsyncSession, p: Person, founder: uuid.UUID | None) -> bool:
+    """Người này (hoặc vợ/chồng) có nối lên tới Thủy tổ không."""
+    if founder is None:
+        return True
+    if founder in await _ancestors(db, p):
+        return True
+    for s in await _spouses(db, p.id):
+        if founder in await _ancestors(db, s):
+            return True
+    return False

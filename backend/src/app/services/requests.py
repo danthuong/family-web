@@ -14,6 +14,7 @@ from app.models import ChangeRequest, Notification, Person, User
 from app.models.enums import RequestKind, RequestStatus, UserRole
 from app.schemas.media import MediaUploadPayload
 from app.schemas.person import (
+    AccountLinkPayload,
     PersonCreatePayload,
     PersonDeletePayload,
     PersonMergePayload,
@@ -37,6 +38,7 @@ PAYLOAD_MODELS = {
     RequestKind.PERSON_DELETE: PersonDeletePayload,
     RequestKind.RELATION_CREATE: RelationPayload,
     RequestKind.RELATION_DELETE: RelationPayload,
+    RequestKind.ACCOUNT_LINK: AccountLinkPayload,
 }
 
 KIND_LABELS = {
@@ -48,6 +50,7 @@ KIND_LABELS = {
     RequestKind.MEDIA_UPLOAD: "tải ảnh",
     RequestKind.PERSON_MERGE: "gộp hồ sơ",
     RequestKind.POST_CREATE: "đăng bản tin",
+    RequestKind.ACCOUNT_LINK: "nhận hồ sơ",
 }
 
 
@@ -88,7 +91,7 @@ def _issues_problem(result: integrity.CheckResult, message: str) -> HTTPExceptio
 
 
 def target_of(kind: RequestKind, payload: dict[str, Any]) -> uuid.UUID | None:
-    if kind in (RequestKind.PERSON_UPDATE, RequestKind.PERSON_DELETE):
+    if kind in (RequestKind.PERSON_UPDATE, RequestKind.PERSON_DELETE, RequestKind.ACCOUNT_LINK):
         return uuid.UUID(payload["person_id"])
     if kind == RequestKind.PERSON_CREATE:
         pid = payload.get("relation", {}).get("person_id")
@@ -150,8 +153,32 @@ async def submit(
     note: str | None,
     acknowledged: list[str],
     ip: str | None,
+    resubmit_of: uuid.UUID | None = None,
 ) -> ChangeRequest:
     data = normalize_payload(kind, payload)
+    previous = await _resubmit_source(db, user, kind, resubmit_of) if resubmit_of else None
+    if (kind == RequestKind.ACCOUNT_LINK or data.get("link_me")) and user.person_id:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Tài khoản của bạn đã gắn với một hồ sơ trong cây. "
+            "Nếu gắn nhầm, hãy liên hệ ban quản trị.",
+        )
+    if kind == RequestKind.ACCOUNT_LINK or data.get("link_me"):
+        waiting = (
+            await db.execute(
+                select(ChangeRequest.id).where(
+                    ChangeRequest.submitted_by == user.id,
+                    ChangeRequest.status == RequestStatus.PENDING,
+                    (ChangeRequest.kind == RequestKind.ACCOUNT_LINK)
+                    | (ChangeRequest.payload["link_me"].astext == "true"),
+                )
+            )
+        ).first()
+        if waiting:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                detail="Bạn đã có một đề xuất nhận hồ sơ đang chờ duyệt.",
+            )
     same = (
         await db.execute(
             select(ChangeRequest.id).where(
@@ -192,6 +219,7 @@ async def submit(
         submitter_note=note,
         submitted_by=user.id,
         target_person_id=target_of(kind, data),
+        resubmitted_from_id=previous.id if previous else None,
     )
     db.add(req)
     await db.flush()
@@ -203,6 +231,8 @@ async def submit(
         "kind_label": KIND_LABELS.get(kind, kind.value),
         "target_name": target_name,
         "request_id": str(req.id),
+        "resubmitted": previous is not None,
+        "warning_count": len(result.warnings),
     }
     if is_admin:
         # Admin: tự duyệt ngay, vẫn ghi lịch sử và báo các admin khác.
@@ -235,6 +265,34 @@ async def submit(
         )
     await db.commit()
     return req
+
+
+async def _resubmit_source(
+    db: AsyncSession, user: User, kind: RequestKind, request_id: uuid.UUID
+) -> ChangeRequest:
+    """Chỉ gửi lại đề xuất của chính mình đã bị từ chối (hoặc đã rút), cùng loại."""
+    prev = await db.get(ChangeRequest, request_id)
+    if prev is None or prev.submitted_by != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Không tìm thấy đề xuất cũ.")
+    if prev.status not in (RequestStatus.REJECTED, RequestStatus.WITHDRAWN):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Chỉ gửi lại được đề xuất đã bị từ chối hoặc đã rút."
+        )
+    if prev.kind != kind:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Đề xuất gửi lại phải cùng loại."
+        )
+    again = (
+        await db.execute(
+            select(ChangeRequest.id).where(
+                ChangeRequest.resubmitted_from_id == prev.id,
+                ChangeRequest.status.in_([RequestStatus.PENDING, RequestStatus.APPROVED]),
+            )
+        )
+    ).first()
+    if again:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Đề xuất này đã được gửi lại rồi.")
+    return prev
 
 
 async def recheck(db: AsyncSession, req: ChangeRequest) -> integrity.CheckResult:

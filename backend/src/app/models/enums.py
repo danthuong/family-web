@@ -73,6 +73,7 @@ class RequestKind(StrEnum):
     MEDIA_UPLOAD = "media_upload"
     PERSON_MERGE = "person_merge"
     POST_CREATE = "post_create"
+    ACCOUNT_LINK = "account_link"  # "tôi là người này trong cây"
 
 
 class RequestStatus(StrEnum):

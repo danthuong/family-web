@@ -28,7 +28,7 @@ function asConflict(error: unknown): Conflict | null {
  * - lỗi chặn → hiện lỗi, không gửi được;
  * - cảnh báo → member phải ghi lý do, admin phải tick từng cảnh báo rồi gửi lại.
  */
-export function useSubmitRequest(isAdmin: boolean) {
+export function useSubmitRequest(isAdmin: boolean, resubmitOf?: string | null) {
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [acked, setAcked] = useState<Set<string>>(new Set());
   const [note, setNote] = useState("");
@@ -40,7 +40,7 @@ export function useSubmitRequest(isAdmin: boolean) {
     setPending(true);
     setError(null);
     const { data, error } = await api.POST("/api/requests", {
-      body: { kind, payload, note: note.trim() || null, acknowledged: [...acked] },
+      body: { kind, payload, note: note.trim() || null, acknowledged: [...acked], resubmit_of: resubmitOf ?? null },
       headers: { [IDEMPOTENCY_HEADER]: idem.get() },
     });
     setPending(false);

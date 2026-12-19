@@ -25,6 +25,7 @@ class RelationshipOut(BaseModel):
     a_calls_b: str | None = None  # A gọi B là …
     b_calls_a: str | None = None
     via: str | None = None  # đi qua vợ/chồng nào
+    notes: list[str] = []  # tính qua người chưa rõ tên, chưa rõ thứ bậc, nhánh chưa nối...
 
 
 @router.get("/relationship")
@@ -36,7 +37,17 @@ async def relationship(a: uuid.UUID, b: uuid.UUID, db: DB) -> RelationshipOut:
     sa, sb = people.summary(pa), people.summary(pb)
     if found is None:
         await attach_avatars(db, [sa, sb], [pa, pb])
-        return RelationshipOut(found=False, a=sa, b=sb)
+        founder = await people.founder_id(db)
+        loose = [p.full_name for p in (pa, pb) if not await kinship.in_main_tree(db, p, founder)]
+        notes = (
+            [
+                f"{' và '.join(loose)} thuộc nhánh chưa nối vào cây chính nên chưa xác định "
+                "được quan hệ. Ban quản trị sẽ nối nhánh khi đủ thông tin."
+            ]
+            if loose
+            else []
+        )
+        return RelationshipOut(found=False, a=sa, b=sb, notes=notes)
     chain = [people.summary(p) for p in found.path]
     await attach_avatars(db, [sa, sb, *chain], [pa, pb, *found.path])
     return RelationshipOut(
@@ -51,4 +62,5 @@ async def relationship(a: uuid.UUID, b: uuid.UUID, db: DB) -> RelationshipOut:
         a_calls_b=kinship.address(found.a_to_b),
         b_calls_a=kinship.address(found.b_to_a),
         via=found.extra.get("via"),
+        notes=kinship.notes(found),
     )

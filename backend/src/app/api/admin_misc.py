@@ -5,12 +5,13 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import aliased
 
 from app.api.clan import ClanOut, clan_out
 from app.api.deps import DB, Admin, client_ip
+from app.core.normalize import LineText, OptPersonName, Phone, normalize_place, opt
 from app.models import AuditLog, ClanSettings, ParentChild, Person, Union, User
 from app.schemas.auth import StrictModel
 from app.services.apply import regenerate, restore_relations, undo_merge_fill
@@ -23,12 +24,16 @@ router = APIRouter(tags=["admin"])
 class ClanIn(StrictModel):
     name: Annotated[str, Field(min_length=1, max_length=200)]
     intro_md: Annotated[str, Field(max_length=20000)] | None = None
-    ancestral_hall_address: Annotated[str, Field(max_length=500)] | None = None
-    tagline: Annotated[str, Field(max_length=200)] | None = None
-    origin_place: Annotated[str, Field(max_length=500)] | None = None
-    ancestor_memorial: Annotated[str, Field(max_length=200)] | None = None
-    contact_name: Annotated[str, Field(max_length=200)] | None = None
-    contact_phone: Annotated[str, Field(max_length=50)] | None = None
+    ancestral_hall_address: Annotated[
+        Annotated[str, Field(max_length=500)] | None, AfterValidator(opt(normalize_place))
+    ] = None
+    tagline: LineText = None
+    origin_place: Annotated[
+        Annotated[str, Field(max_length=500)] | None, AfterValidator(opt(normalize_place))
+    ] = None
+    ancestor_memorial: LineText = None
+    contact_name: OptPersonName = None
+    contact_phone: Phone = None
 
 
 @router.put("/clan")

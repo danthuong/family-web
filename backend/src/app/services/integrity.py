@@ -12,7 +12,7 @@ from datetime import date
 from difflib import SequenceMatcher
 from typing import Any, Literal
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.text import normalize_name
@@ -21,6 +21,7 @@ from app.models.enums import Gender, MediaStatus, ParentKind, RequestKind, Reque
 from app.schemas.media import MediaUploadPayload
 from app.schemas.person import (
     EDITABLE_FIELDS,
+    AccountLinkPayload,
     ParentChildRel,
     PersonCreatePayload,
     PersonData,
@@ -36,6 +37,9 @@ Severity = Literal["error", "warning", "info"]
 
 DUP_RED = 70  # gần như chắc chắn trùng
 DUP_YELLOW = 45  # có thể trùng
+# Điền tên cho người chưa rõ tên: tên gần như y hệt (≈90%) một người đã có là đáng cảnh báo,
+# dù người chưa rõ tên không có năm sinh/cha mẹ để cộng thêm điểm.
+DUP_PLACEHOLDER = 55
 
 
 @dataclass
@@ -64,6 +68,8 @@ class Candidate:
     generation: int | None
     score: int
     reasons: list[str]
+    placeholder: bool = False  # người "Chưa rõ tên" có thể chính là người đang nhập
+    context: str | None = None
 
 
 @dataclass
@@ -93,7 +99,7 @@ _SIMILAR = text(
     SELECT id, full_name, birth_y, death_y, gender, generation,
            GREATEST(similarity(name_normalized, :q), word_similarity(:q, name_normalized)) AS sim
     FROM persons
-    WHERE deleted_at IS NULL AND NOT (id = ANY(:exclude))
+    WHERE deleted_at IS NULL AND NOT is_placeholder AND NOT (id = ANY(:exclude))
       AND (name_normalized % :q OR :q <% name_normalized)
     ORDER BY sim DESC
     LIMIT 25
@@ -254,6 +260,16 @@ def _plausibility(facts: Facts, parents: list[Person], spouses: list[Person]) ->
                         pid,
                     )
                 )
+            elif age >= 50:
+                issues.append(
+                    Issue(
+                        "possible_missing_generation",
+                        "info",
+                        f"{p.full_name} đã {age} tuổi khi sinh người này — có thể còn thiếu "
+                        'một đời ở giữa. Nếu vậy, hãy chọn kiểu "cháu/chắt của".',
+                        pid,
+                    )
+                )
         after_death = _years(by, p.death_y)
         if after_death is not None:
             limit = 0 if p.gender == Gender.FEMALE else 1
@@ -375,7 +391,9 @@ async def _direct_line_union(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> li
     return []
 
 
-async def _subtree_attach(db: AsyncSession, child: Person, parent: Person) -> list[Issue]:
+async def _subtree_attach(
+    db: AsyncSession, child: Person, parent: Person, gap: int = 1
+) -> list[Issue]:
     """Gắn một người đã có con cháu vào dưới một người khác = gộp cả nhánh."""
     sub = await people.descendants(db, child.id)
     issues = []
@@ -390,13 +408,13 @@ async def _subtree_attach(db: AsyncSession, child: Person, parent: Person) -> li
             )
         )
     if parent.in_clan and parent.generation and child.generation:
-        if child.generation != parent.generation + 1:
+        if child.generation != parent.generation + gap:
             issues.append(
                 Issue(
                     "generation_renumber",
                     "warning",
                     f"Đời thứ của {child.full_name} và cả nhánh sẽ được đánh lại "
-                    f"(từ đời {child.generation} thành đời {parent.generation + 1}).",
+                    f"(từ đời {child.generation} thành đời {parent.generation + gap}).",
                     [str(child.id)],
                 )
             )
@@ -455,7 +473,57 @@ async def check(
         return await _check_merge(db, PersonMergePayload.model_validate(payload))
     if kind in (RequestKind.MEDIA_UPLOAD, RequestKind.POST_CREATE):
         return await _check_media(db, kind, payload)
+    if kind == RequestKind.ACCOUNT_LINK:
+        return await _check_account_link(db, AccountLinkPayload.model_validate(payload))
     return CheckResult([], [])
+
+
+async def _check_account_link(db: AsyncSession, p: AccountLinkPayload) -> CheckResult:
+    from app.models import User
+
+    person = await people.get_person(db, p.person_id)
+    if person is None:
+        return CheckResult([_missing(p.person_id)], [])
+    issues: list[Issue] = []
+    if person.is_placeholder:
+        issues.append(
+            Issue(
+                "placeholder_claim",
+                "error",
+                "Hồ sơ này chưa có tên. Hãy bổ sung thông tin (Sửa thông tin) trước rồi mới nhận.",
+                [str(person.id)],
+            )
+        )
+    linked = (await db.execute(select(User.full_name).where(User.person_id == person.id))).first()
+    if linked:
+        issues.append(
+            Issue(
+                "already_claimed",
+                "error",
+                f"Hồ sơ {person.full_name} đã gắn với tài khoản {linked[0]}.",
+                [str(person.id)],
+            )
+        )
+    namesakes = (
+        await db.execute(
+            select(func.count()).where(
+                Person.name_normalized == person.name_normalized,
+                Person.id != person.id,
+                Person.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one()
+    if namesakes:
+        issues.append(
+            Issue(
+                "claim_namesake",
+                "info",
+                f"Trong cây có {namesakes} người khác trùng tên {person.full_name} — kiểm tra "
+                "năm sinh, cha mẹ cho đúng người.",
+                [str(person.id)],
+            )
+        )
+    return CheckResult(issues, [])
 
 
 async def _check_media(db: AsyncSession, kind: RequestKind, payload: dict[str, Any]) -> CheckResult:
@@ -502,18 +570,91 @@ async def _check_media(db: AsyncSession, kind: RequestKind, payload: dict[str, A
     return CheckResult(issues, [])
 
 
+def _gender_fits(p: Person, gender: Gender | None) -> bool:
+    return p.gender == Gender.UNKNOWN or gender in (None, Gender.UNKNOWN) or p.gender == gender
+
+
+async def _placeholder_context(db: AsyncSession, p: Person) -> str:
+    """ "con ông A · cha/mẹ của B, C" — để người dùng biết người chưa rõ tên này ở đâu."""
+    parts = []
+    parents = [x for x, _ in await people.parents_of(db, p.id) if not x.is_placeholder]
+    if parents:
+        parts.append("con " + " và ".join(people.title(x) for x in parents[:2]))
+    kids = [x for x, _ in await people.children_of(db, p.id)]
+    if kids:
+        role = {"male": "cha", "female": "mẹ"}.get(p.gender.value, "cha/mẹ")
+        parts.append(f"{role} của " + ", ".join(x.full_name for x in kids[:3]))
+    return " · ".join(parts)
+
+
+async def _as_candidate(db: AsyncSession, p: Person, reason: str) -> Candidate:
+    return Candidate(
+        id=str(p.id),
+        full_name=p.full_name,
+        birth_y=p.birth_y,
+        death_y=p.death_y,
+        generation=p.generation,
+        score=0,
+        reasons=[reason],
+        placeholder=True,
+        context=await _placeholder_context(db, p),
+    )
+
+
+async def _placeholder_chain(db: AsyncSession, anchor: Person, depth: int) -> list[Person]:
+    """Những người "Chưa rõ tên" là hậu duệ (qua toàn người chưa rõ tên) của anchor, cách
+    đúng `depth` đời — có thể người mới thuộc cùng chuỗi đó."""
+    level = [anchor]
+    for _ in range(depth):
+        nxt: list[Person] = []
+        for x in level:
+            nxt += [c for c, _ in await people.children_of(db, x.id) if c.is_placeholder]
+        level = nxt
+        if not level:
+            break
+    return level
+
+
+def _gap_plausibility(anchor: Person, by: int | None, gap: int) -> list[Issue]:
+    years = _years(by, anchor.birth_y)
+    if years is None:
+        return []
+    per = years / gap
+    if years <= 0 or per < 14 or per > 60:
+        return [
+            Issue(
+                "descendant_gap_unlikely",
+                "warning",
+                f"Sinh năm {by}, cách {anchor.full_name} ({anchor.birth_y}) {years} năm — "
+                f"khó khớp với {gap} đời. Kiểm tra lại số đời hoặc năm sinh.",
+                [str(anchor.id)],
+            )
+        ]
+    return []
+
+
 async def _check_create(
     db: AsyncSession, p: PersonCreatePayload, request_id: uuid.UUID | None
 ) -> CheckResult:
     rel, data = p.relation, p.person
     issues: list[Issue] = []
     anchor = await people.get_person(db, rel.person_id) if rel.person_id else None
-    if rel.type != "root" and anchor is None:
+    if rel.type not in ("root", "unattached") and anchor is None:
         return CheckResult([_missing(rel.person_id)], [])  # type: ignore[arg-type]
 
     parents: list[Person] = []
     spouses: list[Person] = []
+    placeholder_cands: list[Candidate] = []
     generation: int | None = None
+    if p.link_me:
+        issues.append(
+            Issue(
+                "link_me",
+                "info",
+                "Người gửi cho biết đây là chính mình: duyệt xong sẽ gắn "
+                "hồ sơ này vào tài khoản của họ.",
+            )
+        )
     if rel.type == "root":
         if await people.founder_id(db):
             issues.append(
@@ -542,26 +683,97 @@ async def _check_create(
                 parents.append(other)
         clan_parent = next((x for x in parents if x.in_clan), anchor)
         generation = clan_parent.generation + 1 if clan_parent.generation else None
+        for p, _ in await people.children_of(db, anchor.id):
+            if p.is_placeholder and _gender_fits(p, data.gender):
+                placeholder_cands.append(await _as_candidate(db, p, "con chưa rõ tên"))
+        if placeholder_cands:
+            issues.append(
+                Issue(
+                    "placeholder_match",
+                    "info",
+                    f'{anchor.full_name} có người con "Chưa rõ tên" — có thể chính là người '
+                    "đang nhập.",
+                    [c.id for c in placeholder_cands],
+                )
+            )
     elif rel.type == "spouse_of":
         if anchor is None:
             return CheckResult([_missing(rel.person_id)], [])  # type: ignore[arg-type]
         spouses.append(anchor)
         generation = anchor.generation
+    elif rel.type == "descendant_of":
+        if anchor is None or rel.gap is None:
+            return CheckResult([_missing(rel.person_id)], [])  # type: ignore[arg-type]
+        generation = anchor.generation + rel.gap if anchor.generation else None
+        issues.append(
+            Issue(
+                "placeholder_created",
+                "info",
+                f'Sẽ tạo {rel.gap - 1} người "Chưa rõ tên" ở giữa {anchor.full_name} và '
+                "người này để giữ đúng số đời. Ai biết thì bổ sung thông tin sau.",
+                [str(anchor.id)],
+            )
+        )
+        issues += _gap_plausibility(anchor, data.birth_y, rel.gap)
+        existing_chain = [
+            p
+            for p in await _placeholder_chain(db, anchor, rel.gap - 1)
+            if _gender_fits(p, rel.placeholder_gender)
+        ]
+        for p in existing_chain:
+            placeholder_cands.append(
+                await _as_candidate(db, p, "nếu cùng cha/mẹ thì gắn làm con người này")
+            )
+        if existing_chain:
+            issues.append(
+                Issue(
+                    "placeholder_existing",
+                    "warning",
+                    f'{anchor.full_name} đã có người "Chưa rõ tên" ở đời này. Nếu người mới '
+                    'là anh chị em ruột với con của người đó, hãy chọn "con của" người chưa '
+                    "rõ tên ấy thay vì tạo thêm.",
+                    [str(p.id) for p in existing_chain],
+                )
+            )
+    elif rel.type == "unattached":
+        issues.append(
+            Issue(
+                "unattached",
+                "warning",
+                'Người này chưa nối vào cây — sẽ nằm trong "Nhánh chờ nối" tới khi ban quản '
+                "trị nối vào đúng chỗ.",
+            )
+        )
     elif rel.type == "parent_of":
         if anchor is None:
             return CheckResult([_missing(rel.person_id)], [])  # type: ignore[arg-type]
-        existing = await people.parents_of(db, anchor.id)
-        same_role = [x for x, _ in existing if x.gender == data.gender != Gender.UNKNOWN]
+        all_parents = [x for x, _ in await people.parents_of(db, anchor.id)]
+        fits = [x for x in all_parents if x.is_placeholder and _gender_fits(x, data.gender)]
+        for x in fits:
+            placeholder_cands.append(await _as_candidate(db, x, "cha/mẹ chưa rõ tên"))
+        if fits:
+            exact = [x for x in fits if x.gender == data.gender != Gender.UNKNOWN]
+            issues.append(
+                Issue(
+                    "placeholder_match",
+                    "error" if exact else "warning",
+                    f'{anchor.full_name} đã có cha/mẹ "Chưa rõ tên". Nếu đây chính là người '
+                    'đó, hãy chọn "Điền vào người chưa rõ tên" thay vì tạo người mới.',
+                    [str(x.id) for x in fits],
+                )
+            )
+        existing = [x for x in all_parents if x not in fits]
+        same_role = [x for x in existing if x.gender == data.gender != Gender.UNKNOWN]
         if same_role or len(existing) >= 2:
             issues.append(
                 Issue(
                     "too_many_parents",
                     "error",
                     f"{anchor.full_name} đã có đủ cha/mẹ trong cây.",
-                    [str(x.id) for x, _ in existing],
+                    [str(x.id) for x in existing],
                 )
             )
-        if anchor.in_clan and not existing:
+        if anchor.in_clan and not all_parents and anchor.id == await people.founder_id(db):
             issues.append(
                 Issue(
                     "generation_shift",
@@ -599,7 +811,7 @@ async def _check_create(
             )
         )
     issues += await _pending_duplicates(db, facts, exclude_request=request_id)
-    return CheckResult(issues, candidates)
+    return CheckResult(issues, placeholder_cands + candidates)
 
 
 async def _check_update(
@@ -654,7 +866,11 @@ async def _check_update(
         issues += [Issue(i["code"], "error", i["message"], i["refs"]) for i in bad]
         if not bad and media_svc.kind_of(found[mid]) != "image":
             issues.append(Issue("avatar_not_image", "error", "Ảnh đại diện phải là ảnh."))
-    if "gender" in changes and changes["gender"] != person.gender.value:
+    if (
+        "gender" in changes
+        and changes["gender"] != person.gender.value
+        and person.gender != Gender.UNKNOWN
+    ):
         issues.append(
             Issue(
                 "gender_change",
@@ -664,7 +880,23 @@ async def _check_update(
             )
         )
     candidates: list[Candidate] = []
-    if "full_name" in changes:
+    if "full_name" in changes and person.is_placeholder:
+        # Điền tên cho người "Chưa rõ tên": nếu người đó đã có sẵn ở chỗ khác trong cây thì
+        # nên gộp hai hồ sơ (giữ hồ sơ có sẵn) thay vì để hai người trùng nhau.
+        candidates = await find_duplicates(db, facts, exclude=[person.id])
+        issues += [
+            Issue(
+                "placeholder_is_existing",
+                "warning",
+                f"Có thể người chưa rõ tên này chính là {c.full_name}"
+                f"{f' (sinh {c.birth_y})' if c.birth_y else ''} đã có trong cây — nếu đúng, hãy "
+                "gộp hai hồ sơ thay vì điền tên.",
+                [c.id],
+            )
+            for c in candidates
+            if c.score >= DUP_PLACEHOLDER
+        ]
+    elif "full_name" in changes:
         candidates = await find_duplicates(db, facts, exclude=[person.id])
         issues += [
             Issue(
@@ -712,6 +944,50 @@ async def _check_delete(db: AsyncSession, p: PersonDeletePayload) -> CheckResult
     return CheckResult(issues, [])
 
 
+async def _check_descendant_link(
+    db: AsyncSession, ancestor: Person, child: Person, rel: ParentChildRel
+) -> CheckResult:
+    """Nối một người đã có làm cháu/chắt của `ancestor` (chưa biết các đời ở giữa)."""
+    issues = await _cycle(db, ancestor.id, child.id)
+    if await people.parents_of(db, child.id):
+        issues.append(
+            Issue(
+                "has_parents",
+                "error",
+                f"{child.full_name} đã có cha/mẹ trong cây — hãy nối cha/mẹ đó lên thay vì nối "
+                f"{child.full_name}.",
+                [str(child.id)],
+            )
+        )
+    issues.append(
+        Issue(
+            "placeholder_created",
+            "info",
+            f'Sẽ tạo {rel.gap - 1} người "Chưa rõ tên" ở giữa {ancestor.full_name} và '
+            f"{child.full_name} để giữ đúng số đời.",
+            [str(ancestor.id)],
+        )
+    )
+    issues += _gap_plausibility(ancestor, child.birth_y, rel.gap)
+    chain = [
+        p
+        for p in await _placeholder_chain(db, ancestor, rel.gap - 1)
+        if _gender_fits(p, rel.placeholder_gender)
+    ]
+    if chain:
+        issues.append(
+            Issue(
+                "placeholder_existing",
+                "warning",
+                f'{ancestor.full_name} đã có người "Chưa rõ tên" ở đời này. Nếu cùng cha/mẹ '
+                'với con của người đó, hãy chọn "Cha/mẹ" là người chưa rõ tên ấy.',
+                [str(p.id) for p in chain],
+            )
+        )
+    issues += await _subtree_attach(db, child, ancestor, rel.gap)
+    return CheckResult(issues, [])
+
+
 async def _check_relation(db: AsyncSession, kind: RequestKind, p: RelationPayload) -> CheckResult:
     rel = p.relation
     issues: list[Issue] = []
@@ -727,6 +1003,10 @@ async def _check_relation(db: AsyncSession, kind: RequestKind, p: RelationPayloa
             return CheckResult(issues, [])
         exists = await db.get(ParentChild, (rel.parent_id, rel.child_id))
         if kind == RequestKind.RELATION_DELETE:
+            if rel.gap > 1:
+                return CheckResult(
+                    [Issue("invalid_relation", "error", "Chỉ gỡ được quan hệ cha/mẹ – con.")], []
+                )
             if exists is None:
                 return CheckResult(
                     [Issue("not_related", "error", "Quan hệ này không tồn tại.")], []
@@ -743,6 +1023,8 @@ async def _check_relation(db: AsyncSession, kind: RequestKind, p: RelationPayloa
                     )
                 )
             return CheckResult(issues, [])
+        if rel.gap > 1:
+            return await _check_descendant_link(db, parent, child, rel)
         if exists is not None:
             return CheckResult([Issue("already_related", "error", "Quan hệ này đã có.")], [])
         issues += await _cycle(db, parent.id, child.id)

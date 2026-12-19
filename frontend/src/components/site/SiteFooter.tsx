@@ -22,7 +22,7 @@ export function SiteFooter({ clan, clanName }: { clan: Clan | null | undefined; 
             Biết thông tin về ông bà, cha mẹ, anh chị em? Hãy gửi để ban quản trị bổ sung vào gia phả.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/people" className="rounded-full bg-on-band px-5 py-2.5 font-semibold text-band hover:opacity-90">
+            <Link href="/people/new" className="rounded-full bg-on-band px-5 py-2.5 font-semibold text-band hover:opacity-90">
               Thêm thông tin
             </Link>
             <Link href="/news/new" className="rounded-full border border-on-band/25 px-5 py-2.5 font-semibold hover:bg-on-band/10">

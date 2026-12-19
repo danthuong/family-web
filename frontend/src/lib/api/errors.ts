@@ -4,7 +4,9 @@ export function errorMessage(error: unknown, fallback = "Đã có lỗi xảy ra
     const detail = (error as { detail: unknown }).detail;
     if (typeof detail === "string") return detail;
     if (Array.isArray(detail) && detail.length > 0) {
-      const first = detail[0] as { loc?: unknown[]; msg?: string };
+      const first = detail[0] as { loc?: unknown[]; msg?: string; type?: string };
+      // Lỗi do backend tự kiểm tra (chuẩn hoá tên, số điện thoại, ngày tháng…) đã có câu tiếng Việt.
+      if (first.type === "value_error" && first.msg && /[À-ỹđĐ]/.test(first.msg)) return first.msg.replace(/^Value error, /, "");
       const field = first.loc?.[first.loc.length - 1];
       return FIELD_MESSAGES[String(field)] ?? first.msg ?? fallback;
     }

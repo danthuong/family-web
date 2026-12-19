@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { GAP_LABELS } from "@/components/people/PersonForm";
 import { PersonPicker } from "@/components/people/PersonPicker";
 import { useSubmitRequest } from "@/components/requests/useSubmitRequest";
 import { Alert } from "@/components/ui/Alert";
@@ -68,7 +69,7 @@ export function DeletePerson({ person, isAdmin }: { person: PersonSummary; isAdm
 }
 
 type RelPayload =
-  | { type: "parent_child"; parent_id: string; child_id: string }
+  | { type: "parent_child"; parent_id: string; child_id: string; gap?: number; placeholder_gender?: string }
   | { type: "union"; partner_a_id: string; partner_b_id: string };
 
 /** Nút gỡ một quan hệ (cha/mẹ–con hoặc vợ/chồng). */
@@ -110,8 +111,10 @@ export function RemoveRelation({ relation, label, isAdmin }: { relation: RelPayl
 /** Nối người này với một người đã có trong cây. */
 export function LinkExisting({ person, isAdmin, excludeIds }: { person: PersonSummary; isAdmin: boolean; excludeIds: string[] }) {
   const [open, setOpen] = useState(false);
-  const [type, setType] = useState<"child" | "parent" | "spouse">("child");
+  const [type, setType] = useState<"child" | "parent" | "spouse" | "ancestor">("child");
   const [other, setOther] = useState<PersonSummary | null>(null);
+  const [gap, setGap] = useState(2);
+  const [gapGender, setGapGender] = useState("male");
   const req = useSubmitRequest(isAdmin);
   const { msg, done } = useDone(isAdmin);
 
@@ -129,7 +132,9 @@ export function LinkExisting({ person, isAdmin, excludeIds }: { person: PersonSu
       ? { type: "parent_child", parent_id: person.id, child_id: other.id }
       : type === "parent"
         ? { type: "parent_child", parent_id: other.id, child_id: person.id }
-        : { type: "union", partner_a_id: person.id, partner_b_id: other.id };
+        : type === "ancestor"
+          ? { type: "parent_child", parent_id: other.id, child_id: person.id, gap, placeholder_gender: gapGender }
+          : { type: "union", partner_a_id: person.id, partner_b_id: other.id };
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-line bg-paper p-4">
@@ -139,8 +144,34 @@ export function LinkExisting({ person, isAdmin, excludeIds }: { person: PersonSu
           <option value="child">Con</option>
           <option value="parent">Cha/mẹ</option>
           <option value="spouse">Vợ/chồng</option>
+          <option value="ancestor">Ông/bà, cụ (thiếu đời giữa)</option>
         </select>
       </label>
+      {type === "ancestor" && (
+        <div className="flex flex-col gap-3">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">{person.full_name} là</span>
+            <select value={gap} onChange={(e) => { setGap(Number(e.target.value)); req.reset(); }} className="rounded-lg border border-line bg-surface px-4 py-3">
+              {Object.entries(GAP_LABELS).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">Đời ở giữa là</span>
+            <select value={gapGender} onChange={(e) => { setGapGender(e.target.value); req.reset(); }} className="rounded-lg border border-line bg-surface px-4 py-3">
+              <option value="male">Con trai — bên nội</option>
+              <option value="female">Con gái — bên ngoại</option>
+              <option value="unknown">Chưa rõ</option>
+            </select>
+          </label>
+          <p className="text-sm text-ink-soft">
+            Các đời ở giữa được ghi là “Chưa rõ tên” để số đời và xưng hô vẫn đúng; ai biết thì bổ sung sau.
+          </p>
+        </div>
+      )}
       <PersonPicker label="Chọn người" value={other} onChange={(p) => { setOther(p); req.reset(); }} excludeIds={[person.id, ...excludeIds]} />
       {req.panel}
       <div className="flex gap-2">
@@ -213,6 +244,49 @@ export function MergePerson({ person, isAdmin }: { person: PersonSummary; isAdmi
           }}
         >
           {isAdmin ? "Gộp" : "Gửi đề xuất gộp"}
+        </Button>
+        <Button variant="ghost" onClick={() => setOpen(false)}>
+          Huỷ
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** "Đây là tôi": xin gắn hồ sơ này vào tài khoản của mình (admin duyệt). */
+export function ClaimProfile({ person, isAdmin }: { person: PersonSummary; isAdmin: boolean }) {
+  const [open, setOpen] = useState(false);
+  const req = useSubmitRequest(isAdmin);
+  const { msg, done } = useDone(isAdmin);
+
+  if (msg) return <Alert kind="success">{msg === "Đã lưu." ? "Đã gắn hồ sơ vào tài khoản của bạn." : msg}</Alert>;
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="press rounded-full border border-line px-5 py-2.5 font-semibold transition-colors hover:bg-paper-dark"
+      >
+        Đây là tôi
+      </button>
+    );
+  return (
+    <div className="flex w-full flex-col gap-3 rounded-xl border border-line bg-paper p-4">
+      <p className="font-semibold">Bạn chính là {person.full_name}?</p>
+      <p className="text-sm text-ink-soft">
+        Kiểm tra năm sinh, cha mẹ cho đúng người (trong họ có thể có người trùng tên). Ban quản trị sẽ xác nhận
+        rồi gắn hồ sơ này vào tài khoản của bạn — sau đó bạn xem được “Quan hệ với tôi” ở mọi hồ sơ.
+      </p>
+      {req.panel}
+      <div className="flex gap-2">
+        <Button
+          disabled={req.pending || (req.conflict !== null && !req.ready)}
+          onClick={async () => {
+            const res = await req.submit("account_link", { person_id: person.id });
+            if (res) done(res.status);
+          }}
+        >
+          Đúng, đây là tôi
         </Button>
         <Button variant="ghost" onClick={() => setOpen(false)}>
           Huỷ

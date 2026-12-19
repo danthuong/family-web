@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { RequestReview } from "@/components/admin/RequestReview";
 import { IssueList } from "@/components/requests/IssueList";
-import { RequestBadges, RequestHistory } from "@/components/requests/RequestMeta";
+import { RequestBadges, RequestHistory, RequestLineage } from "@/components/requests/RequestMeta";
 import { RequestView } from "@/components/requests/RequestView";
 import { serverApi } from "@/lib/api/server";
 
@@ -30,6 +30,7 @@ export default async function AdminRequestPage({ params }: PageProps<"/admin/req
           <RequestView r={r} />
           <RequestHistory r={r} />
         </section>
+        <RequestLineage previous={r.previous} resubmittedAsId={r.resubmitted_as_id} base="/admin/requests" />
         {r.related_pending.length > 0 && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
             Còn {r.related_pending.length} đề xuất khác đang chờ cho cùng người này:{" "}

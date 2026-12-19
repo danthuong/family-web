@@ -6,8 +6,9 @@ from sqlalchemy import func, or_, select, text
 
 from app.api.deps import DB, read_quota
 from app.core.text import normalize_name
-from app.models import ParentChild, Person, Union
+from app.models import ParentChild, Person, PersonEducation, Union
 from app.schemas.person import (
+    LooseBranch,
     PersonOut,
     PersonPage,
     RelativesOut,
@@ -54,6 +55,46 @@ async def list_people(
     await attach_avatars(db, items, rows)
     await people.attach_context(db, items, list(rows))
     return PersonPage(items=items, total=total)
+
+
+@router.get("/people/suggestions")
+async def suggestions(
+    db: DB, field: Annotated[Literal["occupation", "school", "major"], Query()]
+) -> list[str]:
+    """Các giá trị đã nhập nhiều nhất, để gợi ý khi gõ (nghề nghiệp, trường, ngành)."""
+    col = {
+        "occupation": Person.occupation,
+        "school": PersonEducation.school,
+        "major": PersonEducation.major,
+    }[field]
+    stmt = select(col).where(col.is_not(None), col != "")
+    if field == "occupation":
+        stmt = stmt.where(Person.deleted_at.is_(None))
+    rows = await db.execute(stmt.group_by(col).order_by(func.count().desc(), col).limit(40))
+    return [r[0] for r in rows]
+
+
+@router.get("/people/unattached")
+async def unattached(db: DB) -> list[LooseBranch]:
+    """ "Nhánh chờ nối": người trong họ không có cha mẹ trong cây mà không phải Thủy tổ."""
+    founder = await people.founder_id(db)
+    has_parent = select(ParentChild.child_id).where(ParentChild.child_id == Person.id).exists()
+    stmt = people.alive(
+        select(Person)
+        .where(Person.in_clan.is_(True), Person.is_placeholder.is_(False), ~has_parent)
+        .order_by(Person.created_at.desc())
+        .limit(200)
+    )
+    if founder:
+        stmt = stmt.where(Person.id != founder)
+    persons = list((await db.execute(stmt)).scalars())
+    items = [people.summary(p) for p in persons]
+    await attach_avatars(db, items, persons)
+    await people.attach_context(db, items, persons)
+    return [
+        LooseBranch(person=s, size=len(await people.descendants(db, p.id)))
+        for s, p in zip(items, persons, strict=True)
+    ]
 
 
 @router.get("/people/{person_id}")

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { ChangePasswordForm } from "@/components/auth/ChangePasswordForm";
 import { TwoFactor } from "@/components/auth/TwoFactor";
+import { WhoAmI } from "@/components/people/WhoAmI";
 import { Card } from "@/components/ui/Card";
 import { requireMember } from "@/lib/session";
 
@@ -28,11 +29,20 @@ export default async function AccountPage() {
                 Xem hồ sơ của tôi
               </Link>
             ) : (
-              <span className="text-ink-soft">Chưa gắn — nhờ ban quản trị gắn tài khoản với tên bạn trong cây</span>
+              <a href="#who" className="text-son hover:underline">
+                Chưa gắn — tìm tên bạn trong cây
+              </a>
             )}
           </dd>
         </dl>
       </Card>
+      {!me.person_id && (
+        <div id="who">
+          <Card title="Bạn là ai trong cây?">
+            <WhoAmI isAdmin={me.role === "admin"} />
+          </Card>
+        </div>
+      )}
       <div id="2fa">
         <Card title="Xác thực 2 lớp">
           <TwoFactor enabled={me.totp_enabled} isAdmin={me.role === "admin"} />

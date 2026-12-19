@@ -91,6 +91,8 @@ class Person(UUIDPk, Timestamps, Base):
 
     gender: Mapped[Gender] = mapped_column(pg_enum(Gender, "gender"))
     in_clan: Mapped[bool] = mapped_column(Boolean)  # false = dâu/rể
+    # Người "Chưa rõ tên": giữ đúng số đời khi biết ông mà chưa biết cha (điền sau).
+    is_placeholder: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     generation: Mapped[int | None] = mapped_column(Integer, index=True)
     branch_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("branches.id"), index=True)
     birth_order: Mapped[int | None] = mapped_column(SmallInteger)

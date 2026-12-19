@@ -42,7 +42,14 @@ export function mergeTree(a: TreeData, b: TreeData): TreeData {
  */
 export function layoutTree(data: TreeData, rootId: string, direction: "down" | "up", collapsed: Set<string>) {
   const byId = new Map(data.persons.map((p) => [p.id, p]));
-  const birth = (id: string) => byId.get(id)?.birth_y ?? 9999;
+  // Anh/chị bên trái, em bên phải — cùng quy tắc với cách tính xưng hô ở backend
+  // (kinship.senior): "con thứ mấy" trước, rồi năm sinh. Chưa rõ thì giữ thứ tự cũ.
+  const senior = (a: string, b: string) => {
+    const x = byId.get(a), y = byId.get(b);
+    if (x?.birth_order && y?.birth_order && x.birth_order !== y.birth_order) return x.birth_order - y.birth_order;
+    if (x?.birth_y && y?.birth_y && x.birth_y !== y.birth_y) return x.birth_y - y.birth_y;
+    return (x?.birth_order ?? 99) - (y?.birth_order ?? 99) || (x?.birth_y ?? 9999) - (y?.birth_y ?? 9999);
+  };
   const childrenOf = new Map<string, string[]>();
   const parentsOf = new Map<string, string[]>();
   for (const e of data.parent_child) {
@@ -50,7 +57,7 @@ export function layoutTree(data: TreeData, rootId: string, direction: "down" | "
     (childrenOf.get(e.parent_id) ?? childrenOf.set(e.parent_id, []).get(e.parent_id)!).push(e.child_id);
     (parentsOf.get(e.child_id) ?? parentsOf.set(e.child_id, []).get(e.child_id)!).push(e.parent_id);
   }
-  for (const list of childrenOf.values()) list.sort((a, b) => birth(a) - birth(b));
+  for (const list of childrenOf.values()) list.sort(senior);
   const edgeKind = new Map(data.parent_child.map((e) => [`${e.parent_id}>${e.child_id}`, e.kind]));
 
   const partners = new Map<string, { id: string; ordinal: number }[]>();

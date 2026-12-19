@@ -84,7 +84,13 @@ def has_memorial_clause():  # type: ignore[no-untyped-def]
 async def upcoming(db: AsyncSession, *, days: int, today: date | None = None) -> list[Upcoming]:
     today = today or today_vn()
     rows = (
-        await db.execute(select(Person).where(Person.deleted_at.is_(None), has_memorial_clause()))
+        await db.execute(
+            select(Person).where(
+                Person.deleted_at.is_(None),
+                Person.is_placeholder.is_(False),
+                has_memorial_clause(),
+            )
+        )
     ).scalars()
     out: list[Upcoming] = []
     for p in rows:

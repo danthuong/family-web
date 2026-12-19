@@ -12,11 +12,12 @@ export default async function PeoplePage({ searchParams }: PageProps<"/people">)
   const page = typeof sp.page === "string" && /^\d{1,5}$/.test(sp.page) ? Math.max(1, Number(sp.page)) : 1;
 
   const api = await serverApi();
-  const [{ data }, { data: clan }] = await Promise.all([
+  const [{ data }, { data: clan }, { data: loose }] = await Promise.all([
     api.GET("/api/people", {
       params: { query: { q: q || undefined, generation: gen, limit: PAGE, offset: (page - 1) * PAGE } },
     }),
     api.GET("/api/clan"),
+    api.GET("/api/people/unattached"),
   ]);
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
@@ -33,11 +34,19 @@ export default async function PeoplePage({ searchParams }: PageProps<"/people">)
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="tracking-tight text-3xl font-bold text-ink">Thành viên</h1>
-        {clan && !clan.founder_id && (
-          <Link href="/people/new?type=root" className="font-medium text-son hover:underline">
-            + Thêm Thủy tổ
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {loose && loose.length > 0 && (
+            <Link href="/people/unattached" className="font-medium text-son hover:underline">
+              Nhánh chờ nối ({loose.length})
+            </Link>
+          )}
+          <Link
+            href="/people/new"
+            className="press rounded-full bg-son px-5 py-2.5 font-semibold text-on-son transition-colors hover:bg-son-dark"
+          >
+            + Thêm người
           </Link>
-        )}
+        </div>
       </div>
 
       <form className="flex flex-wrap gap-3" action="/people">

@@ -38,7 +38,9 @@ async def clan_out(db: DB) -> ClanOut:
                     func.count().filter(Person.is_living.is_(True)),
                     func.max(Person.generation),
                 )
-            ).select_from(Person)
+            )
+            .select_from(Person)
+            .where(Person.is_placeholder.is_(False))
         )
     ).one()
     return ClanOut(

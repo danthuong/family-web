@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.models import (
+    ChangeRequest,
     ClanSettings,
     ParentChild,
     Person,
@@ -16,6 +17,7 @@ from app.models import (
     Union,
     User,
 )
+from app.models.enums import RequestStatus
 from app.schemas.person import (
     EDITABLE_FIELDS,
     ChildOut,
@@ -164,10 +166,12 @@ def summary(p: Person) -> PersonSummary:
         in_clan=p.in_clan,
         birth_m=p.birth_m,
         birth_d=p.birth_d,
+        is_placeholder=p.is_placeholder,
+        birth_order=p.birth_order,
     )
 
 
-def _title(p: Person) -> str:
+def title(p: Person) -> str:
     return {"male": "ông ", "female": "bà "}.get(p.gender.value, "") + p.full_name
 
 
@@ -206,7 +210,11 @@ async def attach_context(
         (
             await db.execute(
                 select(Person.name_normalized, func.count())
-                .where(Person.name_normalized.in_(norms), Person.deleted_at.is_(None))
+                .where(
+                    Person.name_normalized.in_(norms),
+                    Person.deleted_at.is_(None),
+                    Person.is_placeholder.is_(False),
+                )
                 .group_by(Person.name_normalized)
             )
         ).all()
@@ -214,10 +222,10 @@ async def attach_context(
     for item, p in zip(items, persons, strict=True):
         item.namesake_count = max(counts.get(p.name_normalized, 1) - 1, 0)
         if parents.get(p.id):
-            item.context = "Con " + " và ".join(_title(x) for x in parents[p.id][:2])
+            item.context = "Con " + " và ".join(title(x) for x in parents[p.id][:2])
         elif spouses.get(p.id):
             role = {"male": "Chồng", "female": "Vợ"}.get(p.gender.value, "Vợ/chồng")
-            item.context = f"{role} " + ", ".join(_title(x) for x in spouses[p.id][:2])
+            item.context = f"{role} " + ", ".join(title(x) for x in spouses[p.id][:2])
 
 
 async def load_lists(db: AsyncSession, person_id: uuid.UUID) -> tuple[list, list]:
@@ -280,7 +288,14 @@ async def person_out(db: AsyncSession, p: Person) -> PersonOut:
         for f in PersonOut.model_fields
         if f not in base
         and hasattr(p, f)
-        and f not in ("education", "descriptions", "descendant_count", "linked_user_name")
+        and f
+        not in (
+            "education",
+            "descriptions",
+            "descendant_count",
+            "linked_user_name",
+            "pending_count",
+        )
     }
     return PersonOut(
         **base,
@@ -289,6 +304,14 @@ async def person_out(db: AsyncSession, p: Person) -> PersonOut:
         descriptions=desc,
         descendant_count=count,
         linked_user_name=linked,
+        pending_count=(
+            await db.execute(
+                select(func.count()).where(
+                    ChangeRequest.target_person_id == p.id,
+                    ChangeRequest.status == RequestStatus.PENDING,
+                )
+            )
+        ).scalar_one(),
     )
 
 

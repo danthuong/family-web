@@ -35,9 +35,10 @@ export default async function TreePage({ searchParams }: PageProps<"/tree">) {
     }
   }
 
-  const { data, response } = await api.GET("/api/tree", {
-    params: { query: { root, direction, depth: direction === "up" ? 6 : 4 } },
-  });
+  const [{ data, response }, { data: loose }] = await Promise.all([
+    api.GET("/api/tree", { params: { query: { root, direction, depth: direction === "up" ? 6 : 4 } } }),
+    api.GET("/api/people/unattached"),
+  ]);
   if (!data && response.status === 404) {
     return <Alert kind="error">Không tìm thấy người này trong cây.</Alert>;
   }
@@ -71,6 +72,8 @@ export default async function TreePage({ searchParams }: PageProps<"/tree">) {
           {me.person_id && <ToolLink href={`/tree?root=${me.person_id}&focus=1`}>Tôi ở đâu?</ToolLink>}
           <ToolLink href={`/people${rootPerson?.generation ? `?gen=${rootPerson.generation}` : ""}`}>Danh sách theo đời</ToolLink>
           {direction === "down" && <ToolLink href={`/tree/print?root=${data.root_id}`}>In phả ký</ToolLink>}
+          {loose && loose.length > 0 && <ToolLink href="/people/unattached">Nhánh chờ nối ({loose.length})</ToolLink>}
+          <ToolLink href="/people/new">+ Thêm người</ToolLink>
         </nav>
       </div>
       <FamilyTree

@@ -97,6 +97,10 @@ class ChangeRequest(UUIDPk, Base):
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_note: Mapped[str | None] = mapped_column(Text)
+    # Gửi lại sau khi bị từ chối: trỏ về đề xuất cũ để admin xem lần trước.
+    resubmitted_from_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("change_requests.id", ondelete="SET NULL"), index=True
+    )
 
 
 class Notification(UUIDPk, Base):

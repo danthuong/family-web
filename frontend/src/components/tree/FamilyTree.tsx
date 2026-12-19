@@ -69,14 +69,21 @@ function PersonCell({ p, inClan, data }: { p: TreeNode; inClan: boolean; data: U
       type="button"
       onClick={() => data.onSelect(p.id)}
       aria-pressed={selected}
-      data-deceased={!p.is_living}
+      data-deceased={!p.is_living && !p.is_placeholder}
+      data-placeholder={p.is_placeholder || undefined}
       style={{ width: CARD_W, height: CARD_H }}
       className="tree-person relative flex items-center gap-3 rounded-[13px] px-3.5 text-left transition-colors hover:bg-paper-dark/60"
     >
       <span className="relative shrink-0">
-        <span className="tree-avatar block">
-          <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={46} />
-        </span>
+        {p.is_placeholder ? (
+          <span aria-hidden className="flex size-[46px] items-center justify-center rounded-full border border-dashed border-ink-soft/50 text-lg font-semibold text-ink-soft">
+            ?
+          </span>
+        ) : (
+          <span className="tree-avatar block">
+            <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={46} />
+          </span>
+        )}
         {inClan && p.generation ? (
           <span className="seal absolute -right-1.5 -bottom-1 size-[19px] text-[10.5px]" title={`Đời ${p.generation}`}>
             {p.generation}
@@ -84,10 +91,12 @@ function PersonCell({ p, inClan, data }: { p: TreeNode; inClan: boolean; data: U
         ) : null}
       </span>
       <span className="min-w-0">
-        <span className="line-clamp-2 text-[15px] leading-[1.2] font-semibold text-ink">{p.full_name}</span>
+        <span className={`line-clamp-2 text-[15px] leading-[1.2] font-semibold ${p.is_placeholder ? "text-ink-soft" : "text-ink"}`}>{p.full_name}</span>
         <span className="mt-1 flex items-center gap-1 text-[12.5px] leading-none text-ink-soft tabular-nums">
-          {!p.is_living && <IconIncense size={13} className="shrink-0 text-bronze" aria-label="Đã mất" />}
-          <span className="truncate">{[role, life || null].filter(Boolean).join(" · ") || "Chưa rõ năm sinh"}</span>
+          {!p.is_living && !p.is_placeholder && <IconIncense size={13} className="shrink-0 text-bronze" aria-label="Đã mất" />}
+          <span className="truncate">
+            {p.is_placeholder ? "Đời giữa — chờ bổ sung" : [role, life || null].filter(Boolean).join(" · ") || "Chưa rõ năm sinh"}
+          </span>
         </span>
       </span>
     </button>
@@ -115,6 +124,7 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
         className={`tree-card flex items-center rounded-[14px] ${focus ? "outline-2 outline-offset-4 outline-bronze" : ""}`}
         data-root={isRoot}
         data-lineage={inLineage}
+        data-placeholder={people.every((p) => p.is_placeholder) || undefined}
       >
         {people.map((p, i) => (
           <Fragment key={p.id}>
@@ -551,11 +561,16 @@ function Tree({
             </button>
           </div>
 
+          {selected.is_placeholder && (
+            <p className="mt-4 text-sm text-ink-soft">
+              Người chưa rõ tên, tạo ra để giữ đúng số đời. Ai biết đây là ai thì bổ sung giúp.
+            </p>
+          )}
           <Link
-            href={`/people/${selected.id}`}
+            href={selected.is_placeholder ? `/people/${selected.id}/edit` : `/people/${selected.id}`}
             className="press mt-5 flex h-11 items-center justify-center gap-2 rounded-full bg-son font-semibold text-on-son hover:bg-son-dark"
           >
-            Xem hồ sơ <IconArrowRight size={16} />
+            {selected.is_placeholder ? "Bổ sung thông tin" : "Xem hồ sơ"} <IconArrowRight size={16} />
           </Link>
 
           {lineagePeople.length > 1 && (

@@ -475,6 +475,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/people/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggestions
+         * @description Các giá trị đã nhập nhiều nhất, để gợi ý khi gõ (nghề nghiệp, trường, ngành).
+         */
+        get: operations["suggestions_api_people_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/unattached": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unattached
+         * @description "Nhánh chờ nối": người trong họ không có cha mẹ trong cây mà không phải Thủy tổ.
+         */
+        get: operations["unattached_api_people_unattached_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/{person_id}": {
         parameters: {
             query?: never;
@@ -1228,6 +1268,13 @@ export interface components {
             score: number;
             /** Reasons */
             reasons: string[];
+            /**
+             * Placeholder
+             * @default false
+             */
+            placeholder: boolean;
+            /** Context */
+            context?: string | null;
         };
         /** ChangePasswordIn */
         ChangePasswordIn: {
@@ -1450,6 +1497,15 @@ export interface components {
             /** Code */
             code: string;
         };
+        /**
+         * LooseBranch
+         * @description Một nhánh chưa nối vào cây chính (người đứng đầu nhánh + số người trong nhánh).
+         */
+        LooseBranch: {
+            person: components["schemas"]["PersonSummary"];
+            /** Size */
+            size: number;
+        };
         /** MeOut */
         MeOut: {
             /**
@@ -1667,6 +1723,13 @@ export interface components {
              * @default 0
              */
             namesake_count: number;
+            /**
+             * Is Placeholder
+             * @default false
+             */
+            is_placeholder: boolean;
+            /** Birth Order */
+            birth_order: number | null;
             /** Next Memorial */
             next_memorial?: string | null;
             /**
@@ -1680,8 +1743,6 @@ export interface components {
             taboo_name: string | null;
             /** Alt Names */
             alt_names: string[];
-            /** Birth Order */
-            birth_order: number | null;
             /** Birth Lunar */
             birth_lunar: boolean;
             /** Birth Approx */
@@ -1728,6 +1789,11 @@ export interface components {
             descendant_count: number;
             /** Linked User Name */
             linked_user_name?: string | null;
+            /**
+             * Pending Count
+             * @default 0
+             */
+            pending_count: number;
         };
         /** PersonPage */
         PersonPage: {
@@ -1781,6 +1847,13 @@ export interface components {
              * @default 0
              */
             namesake_count: number;
+            /**
+             * Is Placeholder
+             * @default false
+             */
+            is_placeholder: boolean;
+            /** Birth Order */
+            birth_order?: number | null;
         };
         /**
          * PostCategory
@@ -1973,6 +2046,11 @@ export interface components {
             b_calls_a?: string | null;
             /** Via */
             via?: string | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
         };
         /** RelativesOut */
         RelativesOut: {
@@ -2017,6 +2095,8 @@ export interface components {
             reviewed_at: string | null;
             /** Review Note */
             review_note: string | null;
+            /** Resubmitted From Id */
+            resubmitted_from_id?: string | null;
             /** Issue Count */
             issue_count: number;
             /** Warning Count */
@@ -2033,12 +2113,15 @@ export interface components {
             related_pending: string[];
             /** Persons */
             persons: components["schemas"]["RelatedPerson"][];
+            previous?: components["schemas"]["RequestOut"] | null;
+            /** Resubmitted As Id */
+            resubmitted_as_id?: string | null;
         };
         /**
          * RequestKind
          * @enum {string}
          */
-        RequestKind: "person_create" | "person_update" | "person_delete" | "relation_create" | "relation_delete" | "media_upload" | "person_merge" | "post_create";
+        RequestKind: "person_create" | "person_update" | "person_delete" | "relation_create" | "relation_delete" | "media_upload" | "person_merge" | "post_create" | "account_link";
         /** RequestOut */
         RequestOut: {
             /**
@@ -2071,6 +2154,8 @@ export interface components {
             reviewed_at: string | null;
             /** Review Note */
             review_note: string | null;
+            /** Resubmitted From Id */
+            resubmitted_from_id?: string | null;
             /** Issue Count */
             issue_count: number;
             /** Warning Count */
@@ -2145,6 +2230,8 @@ export interface components {
              * @default []
              */
             acknowledged: string[];
+            /** Resubmit Of */
+            resubmit_of?: string | null;
         };
         /** TodayOut */
         TodayOut: {
@@ -2225,6 +2312,13 @@ export interface components {
              * @default 0
              */
             namesake_count: number;
+            /**
+             * Is Placeholder
+             * @default false
+             */
+            is_placeholder: boolean;
+            /** Birth Order */
+            birth_order?: number | null;
             /** Child Count */
             child_count: number;
         };
@@ -3150,6 +3244,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggestions_api_people_suggestions_get: {
+        parameters: {
+            query: {
+                field: "occupation" | "school" | "major";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unattached_api_people_unattached_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LooseBranch"][];
                 };
             };
         };

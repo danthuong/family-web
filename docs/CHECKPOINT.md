@@ -1,4 +1,4 @@
-# Checkpoint — 2026-12-13 (hết giai đoạn 5)
+# Checkpoint — 2026-12-19 (sau giai đoạn 5 + nghiệp vụ)
 
 Cả 6 giai đoạn trong `docs/PLAN.md` đã xong. Việc còn lại là **deploy** (theo `docs/DEPLOY.md`) và vài mục ⬜ trong `docs/SECURITY.md`.
 
@@ -12,10 +12,19 @@ Cả 6 giai đoạn trong `docs/PLAN.md` đã xong. Việc còn lại là **depl
   - Lịch âm, ngày giỗ, xưng hô — backend (75aa0b8), giao diện /events, /relationship (e24bf2b).
   - In phả ký /tree/print (24c1cf1).
   - Backup `app.backup`, Dockerfile, `docker-compose.prod.yml`, user DB giới hạn quyền, Turnstile,
-    docs DEPLOY/SECURITY (commit cuối).
+    docs DEPLOY/SECURITY (0fc33bd).
+- Giao diện: nền cây theo zoom (bản đồ VN 34 tỉnh → Hải Phòng → nhà thờ họ), thẻ người mới (3d6281e).
+- Nghiệp vụ (nhánh `nghiep-vu`, đã merge vào `main`):
+  - Chuẩn hoá dữ liệu nhập ở backend (`core/normalize.py`), ô chọn ở frontend; lệnh `normalize-data [--apply]`.
+  - Người "Chưa rõ tên" (`persons.is_placeholder`): thêm cháu/chắt khi thiếu đời giữa (`descendant_of`, hoặc
+    `parent_child` có `gap` khi nối người đã có); gợi ý điền/gộp vào người chưa rõ tên.
+  - Nhánh chờ nối (`unattached`, trang /people/unattached); thêm cha/mẹ cho đầu nhánh không dời đời cả cây.
+  - Tự nhận hồ sơ (`account_link`, cờ `link_me`); sửa & gửi lại đề xuất bị từ chối (`resubmitted_from_id`).
+  - Xưng hô: ghi chú khi tính qua người chưa rõ tên / chưa rõ thứ bậc / nhánh chưa nối; cây xếp anh chị bên
+    trái theo cùng quy tắc với `kinship.senior()`.
 
 ## Trạng thái kiểm thử
-- Backend 94 test pass; ruff sạch. Frontend tsc/eslint/build sạch. pip-audit + npm audit: 0 lỗ hổng.
+- Backend 128 test pass; ruff sạch. Frontend tsc/eslint/build sạch. pip-audit + npm audit: 0 lỗ hổng.
 - Đã chạy thử trên trình duyệt (Playwright, DB `giapha_e2e`): lịch giỗ, xưng hô, in phả ký → PDF, Turnstile (khoá test của Cloudflare).
 - Đã chạy nguyên bộ production local (không cloudflared): migrate, backend, worker, frontend, backup;
   user `giapha_app` bị chặn sửa/xoá audit_log, tạo/xoá bảng.

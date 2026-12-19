@@ -59,6 +59,7 @@ def to_out(row: Any) -> RequestOut:
         reviewed_by_name=reviewer,
         reviewed_at=req.reviewed_at,
         review_note=req.review_note,
+        resubmitted_from_id=req.resubmitted_from_id,
         issue_count=len(req.issues or []),
         warning_count=sum(1 for i in req.issues or [] if i.get("severity") != "info"),
     )
@@ -115,8 +116,24 @@ async def build_detail(db: DB, req: ChangeRequest) -> RequestDetail:
         if req.target_person_id and req.status == RequestStatus.PENDING
         else []
     )
+    previous = None
+    if req.resubmitted_from_id:
+        prev_row = (
+            await db.execute(base_query().where(ChangeRequest.id == req.resubmitted_from_id))
+        ).first()
+        previous = to_out(prev_row) if prev_row else None
+    resubmitted_as = (
+        await db.execute(
+            select(ChangeRequest.id)
+            .where(ChangeRequest.resubmitted_from_id == req.id)
+            .order_by(ChangeRequest.submitted_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
     return RequestDetail(
         **out.model_dump(),
+        previous=previous,
+        resubmitted_as_id=resubmitted_as,
         issues=[IssueOut(**i) for i in issue_dicts],
         candidates=cand,
         diff=diff,
@@ -160,6 +177,7 @@ async def submit(
             note=body.note,
             acknowledged=body.acknowledged,
             ip=client_ip(request),
+            resubmit_of=body.resubmit_of,
         )
         row = (await db.execute(base_query().where(ChangeRequest.id == req.id))).one()
         return to_out(row)
