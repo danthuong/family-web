@@ -119,3 +119,58 @@ export const IconIncense = (p: P) => (
     <path d="M10 6c0-1 1-1.5 0-3M12 4.5c0-1 1-1.5 0-3M14 6c0-1 1-1.5 0-3" />
   </Svg>
 );
+export const IconMinus = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 12h14" />
+  </Svg>
+);
+/** Vừa màn hình: bốn góc khung. */
+export const IconFit = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" />
+  </Svg>
+);
+/** Định vị "tôi". */
+export const IconLocate = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="7" />
+    <circle cx="12" cy="12" r="2.5" />
+    <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+  </Svg>
+);
+export const IconChevronDown = (p: P) => (
+  <Svg {...p}>
+    <path d="m6 9 6 6 6-6" />
+  </Svg>
+);
+export const IconChevronUp = (p: P) => (
+  <Svg {...p}>
+    <path d="m6 15 6-6 6 6" />
+  </Svg>
+);
+/** Hai vòng lồng nhau — vợ chồng. */
+export const IconRings = (p: P) => (
+  <Svg {...p}>
+    <circle cx="9" cy="13" r="5" />
+    <circle cx="15" cy="11" r="5" />
+  </Svg>
+);
+export const IconBranch = (p: P) => (
+  <Svg {...p}>
+    <circle cx="6" cy="5" r="2" />
+    <circle cx="6" cy="19" r="2" />
+    <circle cx="18" cy="12" r="2" />
+    <path d="M6 7v10M6 12h4a4 4 0 0 0 4-4V8M14 12h2" />
+  </Svg>
+);
+export const IconUp = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </Svg>
+);
+export const IconLink = (p: P) => (
+  <Svg {...p}>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  </Svg>
+);

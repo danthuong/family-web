@@ -84,7 +84,7 @@ export default async function MediaDetailPage({ params }: PageProps<"/media/[id]
             )}
           </dl>
 
-          <a href={`${m.file_url}${isImage ? "?download=true" : ""}`} className="rounded-full bg-son px-6 py-3 text-center font-semibold text-on-son hover:bg-son-dark">
+          <a href={`${m.file_url}${isImage ? "?download=true" : ""}`} className="press rounded-full bg-son px-6 py-3 text-center font-semibold text-on-son hover:bg-son-dark">
             Tải về
           </a>
 

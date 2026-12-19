@@ -39,7 +39,7 @@ function Segmented<T extends string>({
             type="button"
             aria-pressed={value === o.value}
             onClick={() => onChange(o.value)}
-            className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+            className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
               value === o.value ? "shadow-soft bg-surface text-ink" : "text-ink-soft hover:text-ink"
             }`}
           >

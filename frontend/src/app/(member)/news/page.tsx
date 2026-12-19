@@ -53,7 +53,7 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
         </div>
         <Link
           href="/news/new"
-          className="rounded-full bg-son px-6 py-3 text-lg font-semibold text-on-son hover:bg-son-dark"
+          className="press rounded-full bg-son px-6 py-3 text-lg font-semibold text-on-son hover:bg-son-dark"
         >
           {isAdmin ? "Đăng bản tin" : "Gửi bản tin"}
         </Link>
@@ -103,7 +103,7 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
               {page > 1 && (
                 <Link
                   href={href({ category, page: page - 1 })}
-                  className="rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark"
+                  className="press rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark"
                 >
                   ← Mới hơn
                 </Link>
@@ -114,7 +114,7 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
               {page * PAGE < total && (
                 <Link
                   href={href({ category, page: page + 1 })}
-                  className="rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark"
+                  className="press rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark"
                 >
                   Cũ hơn →
                 </Link>
@@ -140,7 +140,7 @@ function Chip({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`rounded-full px-4 py-2 font-medium transition ${active ? "bg-son text-on-son" : "border border-line bg-surface hover:bg-paper-dark"}`}
+      className={`rounded-full px-4 py-2 font-medium transition-colors ${active ? "bg-son text-on-son" : "border border-line bg-surface hover:bg-paper-dark"}`}
     >
       {children}
     </Link>
@@ -154,7 +154,7 @@ function Featured({ post }: { post: PostSummary }) {
     >
       <div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="rounded-full bg-son px-3 py-1 font-bold text-on-son">
+          <span className="press rounded-full bg-son px-3 py-1 font-bold text-on-son">
             {post.pinned ? "Ghim" : "Mới nhất"}
           </span>
           <span className="font-semibold">{categoryLabel(post.category)}</span>
@@ -179,7 +179,7 @@ function Featured({ post }: { post: PostSummary }) {
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
           <Link
             href={`/news/${post.id}`}
-            className="flex items-center gap-2 rounded-full bg-son px-6 py-3 font-semibold text-on-son hover:bg-son-dark"
+            className="press flex items-center gap-2 rounded-full bg-son px-6 py-3 font-semibold text-on-son hover:bg-son-dark"
           >
             Đọc tiếp <IconArrowRight size={18} />
           </Link>
@@ -212,7 +212,7 @@ function TimelineItem({ post }: { post: PostSummary }) {
         aria-hidden
         className="absolute top-8 -left-[1.2rem] hidden size-2.5 rounded-full bg-ink sm:block"
       />
-      <article className="hover:shadow-soft flex gap-6 rounded-[1.75rem] border border-line bg-surface p-6 transition sm:p-8">
+      <article className="lift flex gap-6 rounded-[1.75rem] border border-line bg-surface p-6 sm:p-8">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink-soft">
             {categoryLabel(post.category)}

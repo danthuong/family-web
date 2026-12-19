@@ -6,7 +6,7 @@ import { personHint, type PersonSummary } from "@/lib/person";
 
 export function PersonRow({ p, extra }: { p: PersonSummary; extra?: React.ReactNode }) {
   return (
-    <Link href={`/people/${p.id}`} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 hover:border-bronze">
+    <Link href={`/people/${p.id}`} className="lift flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
       <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={44} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">

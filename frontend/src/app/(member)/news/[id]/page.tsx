@@ -95,7 +95,7 @@ export default async function PostPage({ params }: PageProps<"/news/[id]">) {
         </span>
         {isAdmin && (
           <span className="flex gap-3">
-            <Link href={`/news/${post.id}/edit`} className="rounded-full bg-son px-5 py-2.5 font-semibold text-on-son hover:bg-son-dark">
+            <Link href={`/news/${post.id}/edit`} className="press rounded-full bg-son px-5 py-2.5 font-semibold text-on-son hover:bg-son-dark">
               Sửa
             </Link>
             <DeletePostButton id={post.id} title={post.title} />

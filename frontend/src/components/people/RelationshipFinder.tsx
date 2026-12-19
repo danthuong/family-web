@@ -25,7 +25,7 @@ export function RelationshipPickers({ a, b }: { a: PersonSummary | null; b: Pers
         type="button"
         onClick={() => go(b, a)}
         disabled={!a || !b}
-        className="rounded-full border border-line px-4 py-2.5 font-semibold hover:bg-paper-dark disabled:opacity-40"
+        className="press rounded-full border border-line px-4 py-2.5 font-semibold hover:bg-paper-dark disabled:opacity-40"
         aria-label="Đổi chỗ hai người"
       >
         ⇄

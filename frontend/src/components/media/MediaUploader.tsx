@@ -161,7 +161,7 @@ export function MediaUploader({
           }}
           onDragLeave={() => setDrag(false)}
           onDrop={onDrop}
-          className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition ${drag ? "border-son bg-son/5" : "border-line bg-paper-dark hover:border-ink-soft"}`}
+          className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors ${drag ? "border-son bg-son/5" : "border-line bg-paper-dark hover:border-ink-soft"}`}
         >
           <span className="flex size-11 items-center justify-center rounded-full border border-line bg-surface">
             <IconImage size={22} />

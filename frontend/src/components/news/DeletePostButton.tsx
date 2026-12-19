@@ -13,7 +13,7 @@ export function DeletePostButton({ id, title }: { id: string; title: string }) {
     <span className="flex flex-col items-start gap-1">
       <button
         type="button"
-        className="rounded-full border border-line px-5 py-2.5 font-semibold text-danger hover:bg-paper-dark"
+        className="press rounded-full border border-line px-5 py-2.5 font-semibold text-danger hover:bg-paper-dark"
         onClick={async () => {
           if (!confirm(`Xoá bản tin “${title}”?`)) return;
           const { error } = await api.DELETE("/api/admin/posts/{post_id}", { params: { path: { post_id: id } } });

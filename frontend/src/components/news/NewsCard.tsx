@@ -8,7 +8,7 @@ export function NewsCard({ post }: { post: PostSummary }) {
   return (
     <Link
       href={`/news/${post.id}`}
-      className="group hover:shadow-soft flex flex-col rounded-[2rem] border border-line bg-surface p-7 transition sm:p-8"
+      className="group lift flex flex-col rounded-[2rem] border border-line bg-surface p-7 sm:p-8"
     >
       {post.cover_thumb_url && (
         // eslint-disable-next-line @next/next/no-img-element -- ảnh qua URL ký ngắn hạn
@@ -27,7 +27,7 @@ export function NewsCard({ post }: { post: PostSummary }) {
       )}
       <div className="mt-auto flex items-end justify-between gap-4 border-t border-line pt-5">
         <span className="text-sm text-ink-soft">{post.author_name ? `Đăng bởi ${post.author_name}` : ""}</span>
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line transition group-hover:bg-son group-hover:text-on-son">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line transition-colors group-hover:bg-son group-hover:text-on-son">
           <IconArrowUpRight size={18} />
         </span>
       </div>

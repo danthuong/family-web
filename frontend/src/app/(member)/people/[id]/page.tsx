@@ -64,40 +64,45 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-5 rounded-2xl border border-line bg-surface p-6 sm:flex-row sm:items-center">
-        <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={112} />
-        <div className="flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="tracking-tight text-3xl font-bold text-ink">{p.full_name}</h1>
-            {!p.in_clan && <Badge>Dâu/rể</Badge>}
-            {!p.is_living && <Badge tone="bronze">Đã mất</Badge>}
-          </div>
-          {p.nickname && <p className="text-lg text-ink-soft">Thường gọi: {p.nickname}</p>}
-          <p className="mt-1 text-ink-soft">
-            {[p.generation ? `Đời thứ ${p.generation}` : null, lifespan(p) || null, p.descendant_count ? `${p.descendant_count} hậu duệ` : null]
+      <section className="flex flex-col gap-6 rounded-[20px] border border-line bg-surface p-6 sm:flex-row sm:items-center sm:gap-8 sm:p-8">
+        <div className="relative shrink-0 self-start sm:self-center">
+          <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={120} />
+          {p.in_clan && p.generation ? (
+            <span className="seal absolute -right-1 -bottom-1 size-9 text-base" title={`Đời ${p.generation}`}>
+              {p.generation}
+            </span>
+          ) : null}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-4xl leading-tight font-extrabold tracking-tight text-ink sm:text-5xl">{p.full_name}</h1>
+          <p className="mt-2 text-lg text-ink-soft">
+            {[p.nickname ? `Thường gọi ${p.nickname}` : null, p.generation ? `Đời thứ ${p.generation}` : null, lifespan(p) || null, p.descendant_count ? `${p.descendant_count} hậu duệ` : null]
               .filter(Boolean)
               .join(" · ")}
           </p>
-          {p.linked_user_name && <p className="mt-1 text-sm text-ink-soft">Tài khoản: {p.linked_user_name}</p>}
-        </div>
-        <div className="flex flex-col gap-2 sm:items-end">
-          <Link href={`/people/${p.id}/edit`} className="rounded-full bg-son px-5 py-3 text-center font-semibold text-on-son hover:bg-son-dark">
-            {isAdmin ? "Sửa thông tin" : "Đề xuất sửa"}
-          </Link>
-          <Link href={`/tree?root=${p.id}`} className="rounded-lg border border-line px-5 py-3 text-center font-semibold hover:bg-paper-dark">
-            Xem trên cây
-          </Link>
-          <Link href={`/tree/print?root=${p.id}`} className="rounded-lg border border-line px-5 py-3 text-center font-semibold hover:bg-paper-dark">
-            In phả ký nhánh này
-          </Link>
-          {me.person_id && me.person_id !== p.id && (
-            <Link
-              href={`/relationship?a=${me.person_id}&b=${p.id}`}
-              className="rounded-lg border border-line px-5 py-3 text-center font-semibold hover:bg-paper-dark"
-            >
-              Quan hệ với tôi
-            </Link>
+          {(!p.in_clan || !p.is_living || p.linked_user_name) && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {!p.in_clan && <Badge>Dâu/rể</Badge>}
+              {!p.is_living && <Badge tone="bronze">Đã mất</Badge>}
+              {p.linked_user_name && <span className="text-sm text-ink-soft">Tài khoản: {p.linked_user_name}</span>}
+            </div>
           )}
+          <div className="mt-6 flex flex-wrap gap-2">
+            <Link href={`/people/${p.id}/edit`} className="press rounded-full bg-son px-5 py-2.5 font-semibold text-on-son transition-colors hover:bg-son-dark">
+              {isAdmin ? "Sửa thông tin" : "Đề xuất sửa"}
+            </Link>
+            <Link href={`/tree?root=${p.id}`} className="press rounded-full border border-line px-5 py-2.5 font-semibold transition-colors hover:bg-paper-dark">
+              Xem trên cây
+            </Link>
+            {me.person_id && me.person_id !== p.id && (
+              <Link href={`/relationship?a=${me.person_id}&b=${p.id}`} className="press rounded-full border border-line px-5 py-2.5 font-semibold transition-colors hover:bg-paper-dark">
+                Quan hệ với tôi
+              </Link>
+            )}
+            <Link href={`/tree/print?root=${p.id}`} className="press rounded-full border border-line px-5 py-2.5 font-semibold transition-colors hover:bg-paper-dark">
+              In phả ký nhánh này
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -239,7 +244,7 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
+    <section className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
       <h2 className="tracking-tight text-xl font-bold text-ink">{title}</h2>
       {children}
     </section>
@@ -247,12 +252,12 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Rel({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-2 [&>a]:flex-1">{children}</div>;
+  return <div className="flex flex-wrap items-center gap-x-3 gap-y-2 [&>a]:min-w-0 [&>a]:flex-[1_1_14rem]">{children}</div>;
 }
 
 function AddLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="rounded-lg border border-dashed border-line px-4 py-2 text-center font-medium text-son hover:border-son">
+    <Link href={href} className="press rounded-xl border border-dashed border-line px-4 py-2.5 text-center font-medium text-son transition-colors hover:border-son hover:bg-paper">
       + {children}
     </Link>
   );

@@ -151,28 +151,321 @@ body {
 .prose-giapha blockquote { border-left: 3px solid var(--line); padding-left: 1em; color: var(--ink-soft); }
 .prose-giapha hr { border-color: var(--line); margin: 2em 0; }
 
-/* Cây gia phả (React Flow) — theo bảng màu của trang ở cả hai chế độ. */
+/* ---------- Chuyển động ----------
+   Một đường cong, vài thời lượng. Tắt hết khi người dùng chọn giảm chuyển động. */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes slide-in-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes grow-y {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes draw-line {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Vào trang: các khối của trang nổi lên lần lượt (app/(member)/template.tsx). */
+.page-enter > * > * {
+  animation: rise-in 560ms var(--ease-out) both;
+}
+.page-enter > * > *:nth-child(2) { animation-delay: 70ms; }
+.page-enter > * > *:nth-child(3) { animation-delay: 140ms; }
+.page-enter > * > *:nth-child(n + 4) { animation-delay: 210ms; }
+
+.stagger > * {
+  animation: rise-in 520ms var(--ease-out) both;
+}
+.stagger > *:nth-child(2) { animation-delay: 50ms; }
+.stagger > *:nth-child(3) { animation-delay: 100ms; }
+.stagger > *:nth-child(4) { animation-delay: 150ms; }
+.stagger > *:nth-child(5) { animation-delay: 200ms; }
+.stagger > *:nth-child(n + 6) { animation-delay: 250ms; }
+
+/* Hiện dần khi cuộn tới (components/site/Reveal.tsx). */
+.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 700ms var(--ease-out), transform 700ms var(--ease-out);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Nút: đổi màu nhanh, nhấn thì lún nhẹ. */
+.press {
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out),
+    box-shadow 200ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Thẻ có thể bấm: nổi nhẹ bằng bóng, không nhảy vị trí. */
+.lift {
+  transition: border-color 200ms var(--ease-out), box-shadow 240ms var(--ease-out), background-color 200ms var(--ease-out);
+}
+.lift:hover {
+  border-color: color-mix(in srgb, var(--bronze) 45%, var(--line));
+  box-shadow: 0 1px 2px rgb(28 28 30 / 0.04), 0 12px 32px -12px rgb(28 28 30 / 0.18);
+}
+.lift:hover {
+  @variant dark {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -12px rgb(0 0 0 / 0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+  .reveal { opacity: 1; transform: none; }
+}
+
+/* ---------- Cây gia phả (React Flow) ---------- */
+.giapha-tree {
+  background: linear-gradient(180deg, var(--surface) 0%, var(--muted) 100%);
+}
+/* Nhà thờ họ nét mực (TempleDrawing): nền khung cây và trang đăng nhập. */
+.tree-backdrop {
+  /* Độ đậm đặt vào màu nét (không phải opacity cả lớp) để hình đặc sản giữ đủ màu. */
+  color: color-mix(in srgb, var(--wood) 62%, transparent);
+}
+.tree-backdrop {
+  @variant dark {
+    color: color-mix(in srgb, var(--ink-soft) 40%, transparent);
+  }
+}
+.auth-panel {
+  background: var(--accent-strong);
+}
+.auth-panel {
+  @variant dark {
+    background: var(--surface);
+  }
+}
+.auth-temple {
+  color: #fff;
+  opacity: 0.5;
+}
+.auth-temple {
+  @variant dark {
+    opacity: 0.3;
+  }
+}
+/* Nền cây theo zoom (TreeBackdrop): mỗi tầng chỉ vẽ nét khi xuất hiện lần đầu. */
+.bd-layer:not(.drawn) .temple-line,
+.bd-layer:not(.drawn) .temple-fill,
+.bd-layer:not(.drawn) .bd-fade,
+.bd-layer:not(.drawn) .temple-sky {
+  animation: none;
+}
+.bd-layer:not(.drawn) .bd-fade,
+.bd-layer:not(.drawn) .temple-sky {
+  opacity: 0;
+}
+.bd-layer.drawn .bd-fade {
+  animation: fade-in 600ms var(--ease-out) 900ms both;
+}
+.bd-seal {
+  fill: var(--accent);
+}
+.bd-sun {
+  stroke: var(--bronze);
+  stroke-width: 1.4;
+}
+.bd-sun circle {
+  fill: color-mix(in srgb, var(--bronze) 18%, transparent);
+}
+.bd-night {
+  display: none;
+  @variant dark {
+    display: inline;
+  }
+}
+.bd-day {
+  @variant dark {
+    display: none;
+  }
+}
+.bd-moon {
+  stroke: var(--bronze);
+  stroke-width: 1.4;
+  fill: color-mix(in srgb, var(--bronze) 22%, transparent);
+}
+.bd-star {
+  fill: var(--bronze);
+  stroke: var(--bronze);
+  stroke-width: 1.1;
+}
+.temple-sky {
+  animation: fade-in 900ms var(--ease-out) 1400ms both;
+}
+.bd-spot-ring {
+  fill: var(--surface);
+  stroke: var(--bronze);
+  stroke-width: 1.4;
+}
+.bd-spot-num {
+  fill: var(--wood);
+}
+.bd-spot-num {
+  @variant dark {
+    fill: var(--ink);
+  }
+}
+.bd-legend {
+  transition: opacity 200ms var(--ease-out);
+}
+/* Khung tròn đặc sản: nền đặc để hình đọc rõ trên nét bản đồ. */
+.bd-medal {
+  fill: var(--surface);
+  stroke: color-mix(in srgb, var(--bronze) 70%, transparent);
+  stroke-width: 1.4;
+}
+.bd-medal-text {
+  fill: var(--ink);
+}
+.bd-medal-sub {
+  fill: var(--ink-soft);
+}
+.tree-backdrop-ground {
+  background: linear-gradient(0deg, color-mix(in srgb, var(--band) 90%, transparent), transparent);
+}
+.tree-backdrop-ground {
+  @variant dark {
+    background: linear-gradient(0deg, color-mix(in srgb, var(--surface) 70%, transparent), transparent);
+  }
+}
+.temple-line {
+  stroke: currentColor;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw-line 1400ms var(--ease-out) forwards;
+  animation-delay: calc(var(--i) * 55ms + 200ms);
+}
+.temple-fill {
+  fill: currentColor;
+  opacity: 0;
+  animation: fade-to-soft 900ms var(--ease-out) 1600ms forwards;
+}
+@keyframes fade-to-soft {
+  to { opacity: 0.08; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .temple-line { stroke-dashoffset: 0; }
+  .temple-fill { opacity: 0.08; }
+}
 .giapha-tree .react-flow {
-  --xy-background-color: var(--paper);
-  --xy-background-pattern-dots-color: var(--line);
+  --xy-background-color: transparent;
   --xy-edge-stroke: var(--wood);
   --xy-minimap-background-color: var(--surface);
-  --xy-minimap-mask-background-color: color-mix(in srgb, var(--paper) 65%, transparent);
-  --xy-minimap-node-background-color: var(--bronze);
-  --xy-controls-button-background-color: var(--surface);
-  --xy-controls-button-background-color-hover: var(--muted);
-  --xy-controls-button-color: var(--ink);
-  --xy-controls-button-color-hover: var(--ink);
-  --xy-controls-button-border-color: var(--line);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--muted) 70%, transparent);
 }
-.giapha-tree .react-flow__controls,
 .giapha-tree .react-flow__minimap {
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 0.875rem;
+  border-radius: 14px;
   box-shadow: var(--shadow-soft);
 }
-.giapha-tree .react-flow__controls-button {
-  width: 34px;
-  height: 34px;
+/* Khi mở/thu nhánh: thẻ và đường nối trượt tới vị trí mới thay vì nhảy. */
+.giapha-tree .react-flow__node {
+  transition: transform 460ms var(--ease-out);
+}
+.giapha-tree .react-flow__edge-path {
+  transition: d 460ms var(--ease-out), stroke 240ms var(--ease-out), stroke-width 240ms var(--ease-out),
+    opacity 240ms var(--ease-out);
+}
+.tree-unit-enter {
+  animation: pop-in 480ms var(--ease-out) both;
+}
+
+/* Thẻ người: một tấm thẻ cho cả vợ chồng. */
+.tree-card {
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  box-shadow: 0 1px 2px rgb(28 28 30 / 0.08), 0 10px 24px -10px rgb(28 28 30 / 0.24);
+  transition: border-color 200ms var(--ease-out), box-shadow 240ms var(--ease-out), background-color 200ms var(--ease-out);
+}
+.tree-card:hover {
+  border-color: color-mix(in srgb, var(--bronze) 55%, var(--line));
+  box-shadow: 0 1px 2px rgb(28 28 30 / 0.05), 0 16px 32px -12px rgb(28 28 30 / 0.24);
+}
+.tree-card[data-lineage="true"] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.tree-card[data-root="true"] {
+  background: color-mix(in srgb, var(--band) 75%, var(--surface));
+  border-color: color-mix(in srgb, var(--bronze) 70%, transparent);
+  box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 4px color-mix(in srgb, var(--bronze) 40%, transparent),
+    0 1px 2px rgb(28 28 30 / 0.05), 0 18px 36px -14px rgb(139 94 52 / 0.35);
+}
+.tree-card {
+  @variant dark {
+    background: color-mix(in srgb, var(--ink) 15%, var(--surface));
+    border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 10px 28px -8px rgb(0 0 0 / 0.9);
+  }
+}
+.tree-card:hover {
+  @variant dark {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 12px 28px -12px rgb(0 0 0 / 0.8);
+  }
+}
+.tree-card[data-root="true"] {
+  @variant dark {
+    background: color-mix(in srgb, var(--bronze) 9%, var(--surface));
+    box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 4px color-mix(in srgb, var(--bronze) 35%, transparent);
+  }
+}
+.tree-person[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.tree-person[data-deceased="true"] .tree-avatar {
+  filter: grayscale(0.55);
+  opacity: 0.9;
+}
+
+/* Con dấu triện ghi số đời — chi tiết riêng của trang. */
+.seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transform: rotate(-6deg);
+  box-shadow: 0 0 0 2px var(--surface);
 }

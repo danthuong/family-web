@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { IconIncense, IconRings } from "@/components/site/Icons";
 import { FamilyTree } from "@/components/tree/FamilyTree";
 import { Alert } from "@/components/ui/Alert";
 import { serverApi } from "@/lib/api/server";
@@ -52,44 +53,59 @@ export default async function TreePage({ searchParams }: PageProps<"/tree">) {
   }
   const rootPerson = data.persons.find((p) => p.id === data.root_id);
 
+  const count = data.persons.length;
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="tracking-tight text-3xl font-bold text-ink">
-            {direction === "up" ? "Tổ tiên của " : "Cây gia phả"}
-            {direction === "up" && rootPerson?.full_name}
+          <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink sm:text-5xl">
+            {direction === "up" ? `Tổ tiên của ${rootPerson?.full_name ?? ""}` : "Cây gia phả"}
           </h1>
-          {direction === "down" && requested && rootPerson && (
-            <p className="text-ink-soft">Nhánh từ {rootPerson.full_name}</p>
-          )}
+          <p className="mt-2 text-ink-soft">
+            {direction === "down" && requested && rootPerson ? `Nhánh từ ${rootPerson.full_name} · ` : ""}
+            {count} người đang hiển thị
+          </p>
         </div>
-        <div className="flex flex-wrap gap-2 text-sm">
-          {(requested || direction === "up") && (
-            <Link href="/tree" className="rounded-lg border border-line bg-surface px-3 py-2 hover:bg-paper-dark">
-              Về Thủy tổ
-            </Link>
-          )}
-          {me.person_id && (
-            <Link href={`/tree?root=${me.person_id}&focus=1`} className="rounded-lg border border-line bg-surface px-3 py-2 hover:bg-paper-dark">
-              Tôi ở đâu?
-            </Link>
-          )}
-          <Link href={`/people${rootPerson?.generation ? `?gen=${rootPerson.generation}` : ""}`} className="rounded-lg border border-line bg-surface px-3 py-2 hover:bg-paper-dark">
-            Xem dạng danh sách theo đời
-          </Link>
-          {direction === "down" && (
-            <Link href={`/tree/print?root=${data.root_id}`} className="rounded-lg border border-line bg-surface px-3 py-2 hover:bg-paper-dark">
-              In phả ký
-            </Link>
-          )}
-        </div>
+        <nav aria-label="Công cụ cây" className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 text-sm font-medium [scrollbar-width:none]">
+          {(requested || direction === "up") && <ToolLink href="/tree">Về Thủy tổ</ToolLink>}
+          {me.person_id && <ToolLink href={`/tree?root=${me.person_id}&focus=1`}>Tôi ở đâu?</ToolLink>}
+          <ToolLink href={`/people${rootPerson?.generation ? `?gen=${rootPerson.generation}` : ""}`}>Danh sách theo đời</ToolLink>
+          {direction === "down" && <ToolLink href={`/tree/print?root=${data.root_id}`}>In phả ký</ToolLink>}
+        </nav>
       </div>
-      <FamilyTree initial={data} rootId={data.root_id} direction={direction} focusId={focus} isAdmin={me.role === "admin"} />
-      <p className="text-sm text-ink-soft">
-        Kéo để di chuyển, cuộn hoặc chụm hai ngón để phóng to. Bấm vào một người để xem nhanh; nút “+N con” để tải thêm nhánh, nút “−” để thu gọn.
-        Thẻ viền đỏ bên trái là người trong họ, thẻ viền nét đứt là vợ/chồng; đường nối nét đứt là con nuôi/con riêng.
-      </p>
+      <FamilyTree
+        initial={data}
+        rootId={data.root_id}
+        direction={direction}
+        focusId={focus}
+        meId={me.person_id ?? null}
+        isAdmin={me.role === "admin"}
+      />
+      <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-soft">
+        <li className="flex items-center gap-2">
+          <span className="seal size-[18px] text-[10px]">5</span> Người trong họ, số là đời
+        </li>
+        <li className="flex items-center gap-2">
+          <IconRings size={16} className="text-bronze" /> Vợ/chồng chung một thẻ
+        </li>
+        <li className="flex items-center gap-2">
+          <IconIncense size={16} className="text-bronze" /> Đã mất
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="w-6 border-t-2 border-dashed border-wood/60" /> Con nuôi, con riêng
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="w-6 border-t-[3px] border-son" /> Đường từ gốc tới người đang chọn
+        </li>
+      </ul>
     </div>
+  );
+}
+
+function ToolLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="press shrink-0 rounded-full px-4 py-2 whitespace-nowrap text-ink transition-colors hover:bg-paper-dark">
+      {children}
+    </Link>
   );
 }

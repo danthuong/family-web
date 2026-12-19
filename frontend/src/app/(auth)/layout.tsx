@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { TurnstileProvider } from "@/components/auth/Turnstile";
 import { ImageSlot } from "@/components/site/ImageSlot";
 import { LogoMark } from "@/components/site/LogoMark";
-import { IconTree } from "@/components/site/Icons";
+import { TempleDrawing } from "@/components/site/TempleDrawing";
 import { ThemeSettings } from "@/components/site/ThemeSettings";
 import { siteImage } from "@/lib/siteImages";
 
@@ -17,16 +17,19 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
       {/* Ảnh bên trái (màn hình lớn) — chưa đăng nhập nên không lộ tên dòng họ hay dữ liệu nào. */}
       <aside className="relative hidden p-4 lg:block">
         {loginImage ? (
-          <ImageSlot src={loginImage} alt="" className="h-full min-h-[calc(100dvh-2rem)] rounded-[2rem]" />
+          <>
+            <ImageSlot src={loginImage} alt="" className="h-full min-h-[calc(100dvh-2rem)] rounded-[2rem]" />
+            <div className="pointer-events-none absolute inset-x-4 bottom-4 h-1/2 rounded-b-[2rem] bg-gradient-to-t from-black/60 to-transparent" />
+          </>
         ) : (
-          // Chưa đặt ảnh (public/images/public/login.jpg): nền ấm có hoạ tiết cây.
-          <div className="relative h-full min-h-[calc(100dvh-2rem)] overflow-hidden rounded-[2rem] bg-gradient-to-br from-son-dark via-son to-bronze">
-            <IconTree size={560} className="absolute -top-16 -right-24 text-white opacity-[0.08]" aria-hidden />
+          // Chưa đặt ảnh (public/images/public/login.jpg): nền son, nhà thờ họ nét trắng tự vẽ.
+          <div className="relative h-full min-h-[calc(100dvh-2rem)] auth-panel overflow-hidden rounded-[2rem]">
+            <TempleDrawing className="auth-temple absolute right-0 bottom-[28%] left-0 w-full" />
           </div>
         )}
-        <div className="pointer-events-none absolute inset-x-4 bottom-4 rounded-b-[2rem] bg-gradient-to-t from-black/60 to-transparent p-10 pt-32 text-white">
-          <p className="text-5xl font-extrabold tracking-[-0.04em]">Uống nước nhớ nguồn.</p>
-          <p className="mt-3 max-w-md text-lg text-white/80">Trang gia phả riêng của dòng họ — chỉ con cháu đã được xác minh mới xem được.</p>
+        <div className="pointer-events-none absolute inset-x-4 bottom-4 p-10 text-white">
+          <p className="text-5xl font-extrabold tracking-[-0.04em]">Uống nước nhớ nguồn</p>
+          <p className="mt-3 max-w-md text-lg text-white/80">Trang gia phả riêng của dòng họ, chỉ con cháu đã được xác minh mới xem được</p>
         </div>
       </aside>
 

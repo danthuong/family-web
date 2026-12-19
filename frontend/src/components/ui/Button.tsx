@@ -15,7 +15,7 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   return (
     <button
-      className={`inline-flex min-h-12 items-center justify-center rounded-full px-6 text-base font-semibold transition-colors disabled:cursor-not-allowed ${STYLES[variant]} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center press rounded-full px-6 text-base font-semibold disabled:cursor-not-allowed ${STYLES[variant]} ${className}`}
       {...props}
     />
   );

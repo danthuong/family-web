@@ -17,7 +17,7 @@ export default async function AdminPostsPage() {
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-ink-soft">Bản tin admin đăng hiện ngay; bản tin thành viên gửi nằm ở mục Đề xuất chờ duyệt.</p>
-        <Link href="/news/new" className="rounded-full bg-son px-5 py-2.5 font-semibold text-on-son hover:bg-son-dark">
+        <Link href="/news/new" className="press rounded-full bg-son px-5 py-2.5 font-semibold text-on-son hover:bg-son-dark">
           + Đăng bản tin
         </Link>
       </div>
@@ -62,11 +62,11 @@ export default async function AdminPostsPage() {
                 </div>
                 <div className="flex gap-2">
                   {p.published_at && (
-                    <Link href={`/news/${p.id}`} className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-paper-dark">
+                    <Link href={`/news/${p.id}`} className="press rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-paper-dark">
                       Xem
                     </Link>
                   )}
-                  <Link href={`/news/${p.id}/edit`} className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-paper-dark">
+                  <Link href={`/news/${p.id}/edit`} className="press rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-paper-dark">
                     Sửa
                   </Link>
                 </div>

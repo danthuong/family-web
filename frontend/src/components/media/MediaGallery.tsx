@@ -55,7 +55,7 @@ export function MediaGallery({ items, linkDetails = true }: { items: MediaOut[];
                   src={m.thumb_url ?? m.file_url}
                   alt={m.caption || m.filename || "Ảnh"}
                   loading="lazy"
-                  className="aspect-square w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                  className="aspect-square w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
                 />
               </button>
               {m.caption && <p className="mt-1.5 line-clamp-2 text-sm text-ink-soft">{m.caption}</p>}
@@ -76,7 +76,7 @@ export function MediaGallery({ items, linkDetails = true }: { items: MediaOut[];
                   {formatBytes(m.size)}
                 </span>
               </span>
-              <a href={m.file_url} className="rounded-full border border-line px-4 py-2 font-semibold hover:bg-paper-dark">
+              <a href={m.file_url} className="press rounded-full border border-line px-4 py-2 font-semibold hover:bg-paper-dark">
                 Tải về
               </a>
             </li>

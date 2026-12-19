@@ -3,27 +3,42 @@
 import "@xyflow/react/dist/style.css";
 
 import {
-  Background,
-  Controls,
   Handle,
   MiniMap,
   Position,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useViewport,
   type Edge,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, memo, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Avatar } from "@/components/people/Avatar";
 import { PersonPicker } from "@/components/people/PersonPicker";
+import { TreeBackdrop } from "@/components/tree/TreeBackdrop";
+import {
+  IconArrowRight,
+  IconBranch,
+  IconChevronDown,
+  IconChevronUp,
+  IconClose,
+  IconFit,
+  IconIncense,
+  IconLink,
+  IconLocate,
+  IconMinus,
+  IconPlus,
+  IconRings,
+  IconUp,
+} from "@/components/site/Icons";
 import { api } from "@/lib/api/client";
 import { lifespan } from "@/lib/person";
-import { CARD_H, CARD_W, COUPLE_GAP, layoutTree, mergeTree, type TreeData, type TreeNode } from "@/lib/treeLayout";
+import { CARD_H, CARD_W, COUPLE_GAP, LEVEL_H, layoutTree, mergeTree, type TreeData, type TreeNode } from "@/lib/treeLayout";
 
 type UnitData = {
   people: TreeNode[];
@@ -33,6 +48,10 @@ type UnitData = {
   loading: boolean;
   selectedId: string | null;
   focusId: string | null;
+  isRoot: boolean;
+  inLineage: boolean;
+  fresh: boolean;
+  delay: number;
   direction: "down" | "up";
   onSelect: (id: string) => void;
   onExpand: (id: string) => void;
@@ -40,66 +59,92 @@ type UnitData = {
 };
 type UnitNode = Node<UnitData, "unit">;
 
-const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
-  const { people, hidden, loadedChildren, collapsed, loading, direction } = data;
+/** Thẻ của một người trong tấm thẻ vợ chồng. */
+function PersonCell({ p, inClan, data }: { p: TreeNode; inClan: boolean; data: UnitData }) {
+  const selected = data.selectedId === p.id;
+  const life = lifespan(p);
+  const role = inClan ? null : p.gender === "female" ? "Vợ" : p.gender === "male" ? "Chồng" : "Vợ/chồng";
   return (
-    <div className="flex flex-col items-center">
+    <button
+      type="button"
+      onClick={() => data.onSelect(p.id)}
+      aria-pressed={selected}
+      data-deceased={!p.is_living}
+      style={{ width: CARD_W, height: CARD_H }}
+      className="tree-person relative flex items-center gap-3 rounded-[13px] px-3.5 text-left transition-colors hover:bg-paper-dark/60"
+    >
+      <span className="relative shrink-0">
+        <span className="tree-avatar block">
+          <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={46} />
+        </span>
+        {inClan && p.generation ? (
+          <span className="seal absolute -right-1.5 -bottom-1 size-[19px] text-[10.5px]" title={`Đời ${p.generation}`}>
+            {p.generation}
+          </span>
+        ) : null}
+      </span>
+      <span className="min-w-0">
+        <span className="line-clamp-2 text-[15px] leading-[1.2] font-semibold text-ink">{p.full_name}</span>
+        <span className="mt-1 flex items-center gap-1 text-[12.5px] leading-none text-ink-soft tabular-nums">
+          {!p.is_living && <IconIncense size={13} className="shrink-0 text-bronze" aria-label="Đã mất" />}
+          <span className="truncate">{[role, life || null].filter(Boolean).join(" · ") || "Chưa rõ năm sinh"}</span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
+  const { people, hidden, loadedChildren, collapsed, loading, direction, isRoot, inLineage } = data;
+  const focus = people.some((p) => p.id === data.focusId) && !people.some((p) => p.id === data.selectedId);
+  const rootLabel = people[0]?.generation === 1 ? "Thủy tổ" : direction === "up" ? "Gốc" : "Gốc nhánh";
+  return (
+    <div
+      className={`relative flex flex-col items-center ${data.fresh ? "tree-unit-enter" : ""}`}
+      style={data.fresh ? { animationDelay: `${data.delay}ms` } : undefined}
+    >
       <Handle type="target" position={Position.Top} className="!opacity-0" isConnectable={false} />
-      <div className="flex items-center">
-        {people.map((p, i) => {
-          const selected = data.selectedId === p.id;
-          const focus = data.focusId === p.id;
-          const inClan = i === 0;
-          return (
-            <Fragment key={p.id}>
-              {i > 0 && (
-                <span aria-hidden className="relative flex items-center justify-center" style={{ width: COUPLE_GAP }}>
-                  <span className="absolute inset-x-0 h-0.5 bg-bronze/70" />
-                  <span className="relative text-[13px] leading-none text-son">♥</span>
+      {isRoot && (
+        <span className="pointer-events-none absolute -top-7 flex items-center gap-2 text-xs font-semibold text-wood">
+          <span className="h-px w-6 bg-bronze/60" />
+          {rootLabel}
+          <span className="h-px w-6 bg-bronze/60" />
+        </span>
+      )}
+      <div
+        className={`tree-card flex items-center rounded-[14px] ${focus ? "outline-2 outline-offset-4 outline-bronze" : ""}`}
+        data-root={isRoot}
+        data-lineage={inLineage}
+      >
+        {people.map((p, i) => (
+          <Fragment key={p.id}>
+            {i > 0 && (
+              <span aria-hidden className="relative flex h-14 items-center justify-center self-center" style={{ width: COUPLE_GAP }}>
+                <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-line" />
+                <span className="relative flex size-6 items-center justify-center rounded-full border border-line bg-surface text-bronze">
+                  <IconRings size={14} />
                 </span>
-              )}
-              <button
-                type="button"
-                onClick={() => data.onSelect(p.id)}
-                style={{ width: CARD_W, height: CARD_H }}
-                title={inClan ? undefined : "Vợ/chồng"}
-                className={`relative flex items-center gap-2.5 overflow-hidden rounded-xl border pr-2.5 pl-3.5 text-left shadow-[0_1px_3px_rgba(43,33,24,0.10)] transition hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(43,33,24,0.14)] ${
-                  p.is_living ? "bg-surface" : "bg-paper-dark"
-                } ${
-                  selected
-                    ? "border-son ring-2 ring-son/60"
-                    : focus
-                      ? "border-bronze ring-2 ring-bronze/60"
-                      : inClan
-                        ? "border-line"
-                        : "border-dashed border-bronze/70"
-                }`}
-              >
-                <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${inClan ? "bg-son" : "bg-bronze/50"}`} />
-                <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={42} />
-                <span className="min-w-0">
-                  <span className={`line-clamp-2 text-[15px] leading-tight font-semibold ${p.is_living ? "text-ink" : "text-ink-soft"}`}>
-                    {p.full_name}
-                  </span>
-                  <span className="mt-0.5 block truncate text-xs text-ink-soft">
-                    {[p.generation ? `Đời ${p.generation}` : null, lifespan(p) || null].filter(Boolean).join(" · ")}
-                  </span>
-                </span>
-              </button>
-            </Fragment>
-          );
-        })}
+              </span>
+            )}
+            <PersonCell p={p} inClan={i === 0} data={data} />
+          </Fragment>
+        ))}
       </div>
       {direction === "down" && (hidden > 0 || loadedChildren > 0) && (
-        <div className="mt-1.5 flex gap-1.5">
+        <div className="mt-2 flex gap-1.5">
           {hidden > 0 && !collapsed && (
             <button
               type="button"
               disabled={loading}
               onClick={() => data.onExpand(id)}
-              className="rounded-full bg-son px-3 py-0.5 text-xs font-semibold text-on-son hover:bg-son-dark disabled:opacity-60"
+              className="press flex h-7 items-center gap-1 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-ink-soft shadow-[0_1px_2px_rgb(0_0_0/0.05)] hover:border-bronze hover:text-ink disabled:opacity-60"
             >
-              {loading ? "Đang tải…" : `+${hidden} con`}
+              {loading ? (
+                <span className="size-3 animate-spin rounded-full border-2 border-bronze border-t-transparent" />
+              ) : (
+                <IconChevronDown size={14} />
+              )}
+              {loading ? "Đang tải" : `${hidden} con`}
             </button>
           )}
           {loadedChildren > 0 &&
@@ -108,9 +153,10 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
                 type="button"
                 onClick={() => data.onToggle(id)}
                 title="Mở nhánh"
-                className="rounded-full border border-bronze bg-surface px-2.5 py-0.5 text-xs font-semibold text-wood hover:bg-paper-dark"
+                className="press flex h-7 items-center gap-1 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-ink-soft hover:border-bronze hover:text-ink"
               >
-                +{loadedChildren + hidden}
+                <IconChevronDown size={14} />
+                {loadedChildren + hidden} con
               </button>
             ) : (
               <button
@@ -118,9 +164,9 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
                 onClick={() => data.onToggle(id)}
                 title="Thu gọn nhánh"
                 aria-label="Thu gọn nhánh"
-                className="flex size-5 items-center justify-center rounded-full border border-line bg-surface text-sm leading-none text-ink-soft opacity-80 hover:border-bronze hover:text-ink hover:opacity-100"
+                className="press flex size-7 items-center justify-center rounded-full border border-transparent text-ink-soft/70 hover:border-line hover:bg-surface hover:text-ink"
               >
-                −
+                <IconChevronUp size={14} />
               </button>
             ))}
         </div>
@@ -132,18 +178,79 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
 
 const nodeTypes = { unit: UnitCard };
 const noop = () => {};
+const FIT = { maxZoom: 1, minZoom: 0.45, padding: 0.12, duration: 500 } as const;
+
+type Row = { y: number; generation: number | null };
+
+/** Các dải đời nằm sau cây, đi theo khi kéo / phóng to. */
+function GenerationBands({ rows, minX, maxX }: { rows: Row[]; minX: number; maxX: number }) {
+  const { x, y, zoom } = useViewport();
+  const pad = 4000;
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div style={{ transform: `translate(${x}px, ${y}px) scale(${zoom})`, transformOrigin: "0 0" }} className="absolute top-0 left-0">
+        {rows.map((r, i) => (
+          <div
+            key={r.y}
+            className={`absolute border-t border-line/70 ${i % 2 ? "bg-paper-dark/40" : ""}`}
+            style={{ left: minX - pad, width: maxX - minX + pad * 2, top: r.y - (LEVEL_H - CARD_H) / 2 + 8, height: LEVEL_H }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Cột "Đời" bám mép trái, luôn thấy dù kéo cây sang ngang. */
+function GenerationRail({ rows }: { rows: Row[] }) {
+  const { y, zoom } = useViewport();
+  // Thu nhỏ nhiều thì các đời sát nhau: chỉ ghi cách quãng (1, 3, 5… hoặc 1, 5, 9…) để chữ không chồng lên nhau.
+  const step = Math.max(1, Math.ceil(44 / (LEVEL_H * zoom)));
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-14 overflow-hidden border-r border-line/70 bg-surface sm:w-[72px]">
+      {rows.map((r) =>
+        r.generation && (r.generation - 1) % step === 0 && (r.y + CARD_H / 2) * zoom + y > 28 ? (
+          <div
+            key={r.y}
+            className="absolute inset-x-0 flex flex-col items-center"
+            style={{ top: (r.y + CARD_H / 2) * zoom + y, transform: "translateY(-50%)" }}
+          >
+            <span className="text-[11px] leading-none text-ink-soft">Đời</span>
+            <span className="mt-1 text-2xl leading-none font-semibold text-ink tabular-nums">{r.generation}</span>
+          </div>
+        ) : null,
+      )}
+    </div>
+  );
+}
+
+function ControlButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className="press flex size-10 items-center justify-center text-ink-soft hover:bg-paper-dark hover:text-ink"
+    >
+      {children}
+    </button>
+  );
+}
 
 function Tree({
   initial,
   rootId,
   direction,
   focusId,
+  meId,
   isAdmin,
 }: {
   initial: TreeData;
   rootId: string;
   direction: "down" | "up";
   focusId: string | null;
+  meId: string | null;
   isAdmin: boolean;
 }) {
   const router = useRouter();
@@ -153,6 +260,12 @@ function Tree({
   const [loading, setLoading] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(focusId);
   const [error, setError] = useState<string | null>(null);
+  // Thẻ đã từng hiện thì không chạy hiệu ứng xuất hiện lại (kể cả khi kéo ra/vào màn hình).
+  const [seen] = useState(() => new Set<string>());
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  // Thẻ gọi hàm chọn qua ref để danh sách thẻ không phải tính lại mỗi khi bố cục đổi.
+  const selectRef = useRef<(id: string) => void>(() => {});
 
   const expand = useCallback(async (id: string) => {
     setLoading(id);
@@ -175,62 +288,181 @@ function Tree({
     });
   }, []);
 
-  const { nodes, edges, byId } = useMemo(() => {
-    const { units, links, byId } = layoutTree(data, rootId, direction, collapsed);
-    const nodes: UnitNode[] = units.map((u) => ({
-      id: u.id,
-      type: "unit",
-      position: { x: u.x, y: u.y },
-      draggable: false,
-      connectable: false,
-      data: {
-        people: [u.id, ...u.spouses].map((pid) => byId.get(pid)!).filter(Boolean),
-        hidden: u.hidden,
-        loadedChildren: u.loadedChildren,
-        collapsed: collapsed.has(u.id),
-        loading: loading === u.id,
-        selectedId,
-        focusId,
-        direction,
-        onSelect: setSelectedId,
-        onExpand: expand,
-        onToggle: toggle,
-      },
-    }));
-    const edges: Edge[] = links.map((l) => ({
-      id: `${l.from}>${l.to}`,
-      source: l.from,
-      target: l.to,
-      type: "smoothstep",
-      pathOptions: { borderRadius: 14 },
-      style: { stroke: "var(--color-wood)", strokeOpacity: 0.7, strokeWidth: 2, strokeDasharray: l.kind === "biological" ? undefined : "6 4" },
-    }));
-    return { nodes, edges, byId };
-  }, [data, rootId, direction, collapsed, loading, selectedId, focusId, expand, toggle]);
+  const layout = useMemo(() => layoutTree(data, rootId, direction, collapsed), [data, rootId, direction, collapsed]);
 
-  // Đưa người cần tìm vào giữa màn hình sau lần vẽ đầu.
-  useEffect(() => {
-    if (!focusId) return;
-    const n = nodes.find((x) => x.id === focusId || x.data.people.some((p) => p.id === focusId));
-    if (n) {
-      const t = setTimeout(() => flow.setCenter(n.position.x + CARD_W / 2, n.position.y + CARD_H / 2, { zoom: 1, duration: 400 }), 50);
-      return () => clearTimeout(t);
+  // Đường huyết thống từ gốc tới người đang chọn (đi trên các đường nối của cây).
+  const lineage = useMemo(() => {
+    const units = new Set<string>();
+    const edges = new Set<string>();
+    const target = selectedId && layout.units.find((u) => u.id === selectedId || u.spouses.includes(selectedId));
+    if (!target) return { units, edges, path: [] as string[] };
+    const adj = new Map<string, string[]>();
+    for (const l of layout.links) {
+      (adj.get(l.from) ?? adj.set(l.from, []).get(l.from)!).push(l.to);
+      (adj.get(l.to) ?? adj.set(l.to, []).get(l.to)!).push(l.from);
     }
+    const prev = new Map<string, string>([[rootId, rootId]]);
+    const queue = [rootId];
+    while (queue.length) {
+      const cur = queue.shift()!;
+      if (cur === target.id) break;
+      for (const n of adj.get(cur) ?? []) {
+        if (!prev.has(n)) {
+          prev.set(n, cur);
+          queue.push(n);
+        }
+      }
+    }
+    if (!prev.has(target.id)) return { units, edges, path: [] as string[] };
+    const path: string[] = [];
+    let cur = target.id;
+    while (true) {
+      units.add(cur);
+      path.unshift(cur);
+      const p = prev.get(cur)!;
+      if (p === cur) break;
+      edges.add(`${p}>${cur}`);
+      edges.add(`${cur}>${p}`);
+      cur = p;
+    }
+    return { units, edges, path };
+  }, [layout, selectedId, rootId]);
+
+  const { nodes, edges, byId, rows, minX, maxX } = useMemo(() => {
+    const { units, links, byId } = layout;
+    const depthOf = (y: number) => Math.round(Math.abs(y) / LEVEL_H);
+    const nodes: UnitNode[] = units.map((u) => {
+      const fresh = !seen.has(u.id);
+      return {
+        id: u.id,
+        type: "unit",
+        position: { x: u.x, y: u.y },
+        draggable: false,
+        connectable: false,
+        data: {
+          people: [u.id, ...u.spouses].map((pid) => byId.get(pid)!).filter(Boolean),
+          hidden: u.hidden,
+          loadedChildren: u.loadedChildren,
+          collapsed: collapsed.has(u.id),
+          loading: loading === u.id,
+          selectedId,
+          focusId,
+          isRoot: u.id === rootId,
+          inLineage: lineage.units.has(u.id),
+          fresh,
+          delay: Math.min(depthOf(u.y), 6) * 70,
+          direction,
+          onSelect: (id: string) => selectRef.current(id),
+          onExpand: expand,
+          onToggle: toggle,
+        },
+      };
+    });
+    const edges: Edge[] = links.map((l) => {
+      const hot = lineage.edges.has(`${l.from}>${l.to}`);
+      return {
+        id: `${l.from}>${l.to}`,
+        source: l.from,
+        target: l.to,
+        type: "smoothstep",
+        zIndex: hot ? 1 : 0,
+        pathOptions: { borderRadius: 12 },
+        style: {
+          stroke: hot ? "var(--accent)" : "var(--wood)",
+          strokeOpacity: hot ? 1 : 0.62,
+          strokeWidth: hot ? 2.5 : 1.5,
+          strokeDasharray: l.kind === "biological" ? undefined : "5 5",
+        },
+      };
+    });
+    const rowMap = new Map<number, Row>();
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (const u of units) {
+      minX = Math.min(minX, u.x);
+      maxX = Math.max(maxX, u.x + u.width);
+      const gen = byId.get(u.id)?.generation ?? null;
+      if (!rowMap.has(u.y)) rowMap.set(u.y, { y: u.y, generation: gen });
+    }
+    const rows = [...rowMap.values()].sort((a, b) => a.y - b.y);
+    return { nodes, edges, byId, rows, minX, maxX };
+  }, [layout, collapsed, loading, selectedId, focusId, rootId, lineage, direction, expand, toggle, seen]);
+
+  useEffect(() => {
+    for (const n of nodes) seen.add(n.id);
+  }, [nodes, seen]);
+
+  const centerOn = useCallback(
+    (personId: string, zoom = 1) => {
+      const n = nodes.find((x) => x.id === personId || x.data.people.some((p) => p.id === personId));
+      if (!n) return false;
+      // Màn hình rộng: bảng thông tin chiếm 340px bên phải → đặt thẻ vào giữa phần còn lại.
+      const panel = (wrapRef.current?.clientWidth ?? 0) >= 640 ? 170 / zoom : 0;
+      const width = n.data.people.length * CARD_W + (n.data.people.length - 1) * COUPLE_GAP;
+      flow.setCenter(n.position.x + width / 2 + panel, n.position.y + CARD_H / 2, { zoom, duration: 600 });
+      return true;
+    },
+    [nodes, flow],
+  );
+
+  // Lần mở đầu: tới người cần tìm, hoặc đặt gốc ở giữa phía trên với cỡ chữ đọc được
+  // (thu nhỏ cả cây cho vừa màn hình thì tên quá bé với người lớn tuổi).
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setReady(true);
+      if (focusId && centerOn(focusId)) return;
+      const root = nodes.find((n) => n.id === rootId);
+      const w = wrapRef.current?.clientWidth ?? 1000;
+      if (!root) return;
+      const zoom = w < 640 ? 0.7 : 0.9;
+      const rootW = root.data.people.length * CARD_W + (root.data.people.length - 1) * COUPLE_GAP;
+      const top = direction === "down" ? 56 : (wrapRef.current?.clientHeight ?? 600) - CARD_H * zoom - 72;
+      flow.setViewport({ x: w / 2 - (root.position.x + rootW / 2) * zoom, y: top - root.position.y * zoom, zoom });
+    }, 30);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy một lần khi mở
   }, []);
 
+  // Bấm chọn một người: nếu thẻ nằm dưới bảng thông tin (bên phải) thì trượt cây sang trái cho thấy.
+  const select = useCallback(
+    (personId: string) => {
+      setSelectedId(personId);
+      const wrap = wrapRef.current;
+      const n = nodes.find((x) => x.data.people.some((p) => p.id === personId));
+      if (!wrap || !n || wrap.clientWidth < 640) return;
+      const box = wrap.getBoundingClientRect();
+      const width = n.data.people.length * CARD_W + (n.data.people.length - 1) * COUPLE_GAP;
+      const right = flow.flowToScreenPosition({ x: n.position.x + width, y: n.position.y }).x - box.left;
+      const limit = box.width - 340;
+      if (right > limit) {
+        const v = flow.getViewport();
+        flow.setViewport({ ...v, x: v.x - (right - limit) - 24 }, { duration: 500 });
+      }
+    },
+    [nodes, flow],
+  );
+
+  useEffect(() => {
+    selectRef.current = select;
+  }, [select]);
+
   const selected = selectedId ? byId.get(selectedId) : null;
+  const meInTree = Boolean(meId && nodes.some((n) => n.data.people.some((p) => p.id === meId)));
+  const lineagePeople = lineage.path.map((id) => byId.get(id)).filter((p): p is TreeNode => Boolean(p));
 
   return (
-    <div className="giapha-tree relative h-[calc(100dvh-14rem)] min-h-[480px] overflow-hidden rounded-2xl border border-line bg-paper">
+    <div ref={wrapRef} className="giapha-tree relative h-[calc(100dvh-13rem)] min-h-[520px] overflow-hidden rounded-[20px] border border-line">
+      <GenerationBands rows={rows} minX={minX} maxX={maxX} />
+      <TreeBackdrop />
       <ReactFlow
+        className={`transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"}`}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
-        fitView={!focusId}
-        fitViewOptions={{ maxZoom: 1, minZoom: 0.5, padding: 0.15 }}
+        fitViewOptions={FIT}
         // React Flow tắt sự kiện chuột trên node không chọn/kéo được; có onNodeClick thì nút bên trong thẻ mới bấm được.
         onNodeClick={noop}
+        onPaneClick={() => setSelectedId(null)}
         minZoom={0.05}
         maxZoom={2}
         nodesDraggable={false}
@@ -239,59 +471,153 @@ function Tree({
         onlyRenderVisibleElements
         proOptions={{ hideAttribution: true }}
       >
-        <Background gap={22} size={1.6} color="var(--line)" />
-        <Controls showInteractive={false} />
-        <MiniMap
-          pannable
-          zoomable
-          nodeColor="var(--bronze)"
-          nodeBorderRadius={6}
-          className="!hidden sm:!block"
-        />
+        {!selected && (
+          <MiniMap
+            pannable
+            zoomable
+            nodeColor={(n) => ((n.data as UnitData).inLineage ? "var(--accent)" : "var(--bronze)")}
+            nodeBorderRadius={8}
+            nodeStrokeWidth={0}
+            style={{ width: 168, height: 104 }}
+            className="!hidden md:!block"
+          />
+        )}
       </ReactFlow>
 
+      <GenerationRail rows={rows} />
+
+      {/* Điều khiển */}
+      <div className="absolute bottom-3 left-16 flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-soft sm:left-[84px]">
+        <ControlButton label="Phóng to" onClick={() => flow.zoomIn({ duration: 250 })}>
+          <IconPlus size={18} />
+        </ControlButton>
+        <span className="h-px bg-line" />
+        <ControlButton label="Thu nhỏ" onClick={() => flow.zoomOut({ duration: 250 })}>
+          <IconMinus size={18} />
+        </ControlButton>
+        <span className="h-px bg-line" />
+        <ControlButton label="Vừa màn hình" onClick={() => flow.fitView(FIT)}>
+          <IconFit size={18} />
+        </ControlButton>
+        {meInTree && meId && (
+          <>
+            <span className="h-px bg-line" />
+            <ControlButton
+              label="Tới chỗ tôi"
+              onClick={() => {
+                setSelectedId(meId);
+                centerOn(meId);
+              }}
+            >
+              <IconLocate size={18} />
+            </ControlButton>
+          </>
+        )}
+      </div>
+
       {error && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-son px-4 py-2 text-sm text-on-son">{error}</div>
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 animate-[pop-in_300ms_var(--ease-out)] rounded-full bg-son px-4 py-2 text-sm text-on-son">
+          {error}
+        </div>
       )}
 
       {selected && (
-        <aside className="absolute right-3 bottom-3 w-72 sm:top-3 sm:bottom-auto rounded-xl border border-line bg-surface p-4 shadow-lg">
-          <div className="flex items-start gap-3">
-            <Avatar url={selected.avatar_url} name={selected.full_name} gender={selected.gender} size={52} />
-            <div className="min-w-0 flex-1">
-              <p className="tracking-tight text-lg leading-tight font-bold text-ink">{selected.full_name}</p>
-              <p className="text-sm text-ink-soft">
+        <aside
+          key={selected.id}
+          className="absolute inset-x-3 bottom-3 max-h-[62%] animate-[slide-in-up_380ms_var(--ease-out)] overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-soft sm:inset-x-auto sm:top-3 sm:right-3 sm:bottom-3 sm:max-h-none sm:w-[320px] sm:animate-[slide-in-right_380ms_var(--ease-out)]"
+        >
+          <div className="flex items-start gap-3.5">
+            <span className="relative shrink-0">
+              <Avatar url={selected.avatar_url} name={selected.full_name} gender={selected.gender} size={60} />
+              {selected.in_clan && selected.generation ? (
+                <span className="seal absolute -right-1 -bottom-1 size-6 text-xs">{selected.generation}</span>
+              ) : null}
+            </span>
+            <div className="min-w-0 flex-1 pt-0.5">
+              <p className="text-xl leading-tight font-bold tracking-tight text-ink">{selected.full_name}</p>
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-soft tabular-nums">
+                {!selected.is_living && <IconIncense size={14} className="text-bronze" />}
                 {[selected.generation ? `Đời ${selected.generation}` : null, lifespan(selected) || null].filter(Boolean).join(" · ")}
               </p>
-              {selected.child_count > 0 && <p className="text-sm text-ink-soft">{selected.child_count} con</p>}
+              {selected.child_count > 0 && <p className="text-sm text-ink-soft">{selected.child_count} người con</p>}
             </div>
-            <button type="button" aria-label="Đóng" className="text-ink-soft hover:text-son" onClick={() => setSelectedId(null)}>
-              ✕
+            <button
+              type="button"
+              aria-label="Đóng"
+              className="press -mt-1 -mr-1 flex size-8 items-center justify-center rounded-full text-ink-soft hover:bg-paper-dark hover:text-ink"
+              onClick={() => setSelectedId(null)}
+            >
+              <IconClose size={18} />
             </button>
           </div>
-          <div className="mt-3 flex flex-col gap-1.5 text-sm">
-            <Link href={`/people/${selected.id}`} className="font-semibold text-son hover:underline">
-              Xem hồ sơ →
-            </Link>
+
+          <Link
+            href={`/people/${selected.id}`}
+            className="press mt-5 flex h-11 items-center justify-center gap-2 rounded-full bg-son font-semibold text-on-son hover:bg-son-dark"
+          >
+            Xem hồ sơ <IconArrowRight size={16} />
+          </Link>
+
+          {lineagePeople.length > 1 && (
+            <div className="mt-6">
+              <p className="text-sm font-semibold text-ink">Đường từ {lineagePeople[0].generation === 1 ? "Thủy tổ" : "gốc"}</p>
+              <ol className="mt-3 flex flex-col">
+                {lineagePeople.map((p, i) => (
+                  <li key={p.id} className="relative flex items-center gap-3 pb-3 last:pb-0">
+                    {i < lineagePeople.length - 1 && <span className="absolute top-5 bottom-0 left-[9px] w-0.5 bg-son/35" />}
+                    <span className={`relative z-[1] flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold tabular-nums ${i === lineagePeople.length - 1 ? "bg-son text-on-son" : "border border-son/40 bg-surface text-son"}`}>
+                      {p.generation ?? ""}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedId(p.id);
+                        centerOn(p.id, 0.9);
+                      }}
+                      className="truncate text-left text-sm text-ink-soft transition-colors hover:text-ink"
+                    >
+                      {p.full_name}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          <nav className="mt-6 flex flex-col border-t border-line pt-3 text-[15px]">
             {selected.id !== rootId && (
-              <Link href={`/tree?root=${selected.id}`} className="hover:underline">
+              <PanelLink href={`/tree?root=${selected.id}`} icon={<IconBranch size={18} />}>
                 Xem cây từ người này
-              </Link>
+              </PanelLink>
             )}
-            <Link href={`/tree?root=${selected.id}&direction=up`} className="hover:underline">
+            <PanelLink href={`/tree?root=${selected.id}&direction=up`} icon={<IconUp size={18} />}>
               Xem tổ tiên
-            </Link>
-            <Link href={`/people/new?type=child_of&person=${selected.id}`} className="hover:underline">
+            </PanelLink>
+            {meId && meId !== selected.id && (
+              <PanelLink href={`/relationship?a=${meId}&b=${selected.id}`} icon={<IconLink size={18} />}>
+                Quan hệ với tôi
+              </PanelLink>
+            )}
+            <PanelLink href={`/people/new?type=child_of&person=${selected.id}`} icon={<IconPlus size={18} />}>
               {isAdmin ? "Thêm con" : "Đề xuất thêm con"}
-            </Link>
-          </div>
+            </PanelLink>
+          </nav>
         </aside>
       )}
 
-      <div className="absolute top-3 left-3 w-[min(22rem,calc(100%-1.5rem))] [&_label]:sr-only">
-        <PersonPicker label="Tìm trong cây" value={null} onChange={(p) => p && router.push(`/tree?root=${p.id}&focus=1`)} placeholder="Tìm người và nhảy tới…" />
+      <div className="absolute top-3 left-[68px] w-[min(20rem,calc(100%-5rem))] sm:left-[84px] [&_label]:sr-only">
+        <PersonPicker label="Tìm trong cây" value={null} onChange={(p) => p && router.push(`/tree?root=${p.id}&focus=1`)} placeholder="Tìm người trong cây" />
       </div>
     </div>
+  );
+}
+
+function PanelLink({ href, icon, children }: { href: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="group flex h-11 items-center gap-3 rounded-lg px-2 -mx-2 text-ink transition-colors hover:bg-paper-dark">
+      <span className="text-ink-soft transition-colors group-hover:text-son">{icon}</span>
+      {children}
+    </Link>
   );
 }
 
@@ -300,11 +626,12 @@ export function FamilyTree(props: {
   rootId: string;
   direction: "down" | "up";
   focusId: string | null;
+  meId?: string | null;
   isAdmin: boolean;
 }) {
   return (
     <ReactFlowProvider>
-      <Tree key={`${props.rootId}:${props.direction}:${props.focusId}`} {...props} />
+      <Tree key={`${props.rootId}:${props.direction}:${props.focusId}`} {...props} meId={props.meId ?? null} />
     </ReactFlowProvider>
   );
 }

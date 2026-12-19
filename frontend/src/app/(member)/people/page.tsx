@@ -49,7 +49,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/people">)
           maxLength={100}
         />
         {gen && <input type="hidden" name="gen" value={gen} />}
-        <button className="rounded-full bg-son px-5 font-semibold text-on-son hover:bg-son-dark">Tìm</button>
+        <button className="press rounded-full bg-son px-5 font-semibold text-on-son hover:bg-son-dark">Tìm</button>
       </form>
 
       {clan && clan.generation_count > 0 && (

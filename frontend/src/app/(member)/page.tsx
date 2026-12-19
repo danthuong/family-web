@@ -1,9 +1,12 @@
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 
+import { ClanTreePreview } from "@/components/home/ClanTreePreview";
 import { EventRow, NewsCard, PostCoverFallback } from "@/components/news/NewsCard";
 import { IconArrowRight, IconIncense, IconPin, IconTree, IconUsers } from "@/components/site/Icons";
+import { CountUp } from "@/components/site/CountUp";
 import { ImageSlot } from "@/components/site/ImageSlot";
+import { Reveal } from "@/components/site/Reveal";
 import { Avatar } from "@/components/people/Avatar";
 import { serverApi } from "@/lib/api/server";
 import { clanDisplayName } from "@/lib/clan";
@@ -22,6 +25,11 @@ export default async function HomePage() {
     api.GET("/api/calendar/today"),
     api.GET("/api/events/memorials", { params: { query: { days: 30, limit: 6 } } }),
   ]);
+  const { data: tree } = clan?.founder_id
+    ? await api.GET("/api/tree", { params: { query: { depth: 1, direction: "down" } } })
+    : { data: undefined };
+  const heroImage = siteImage("hero");
+  const aboutImage = siteImage("about");
   const memorialsSoon = memorials?.items ?? [];
   const isAdmin = me?.role === "admin";
   const name = clanDisplayName(clan?.name);
@@ -38,7 +46,7 @@ export default async function HomePage() {
         <div>
           <h1 className="text-[clamp(3rem,9vw,6.5rem)] leading-[0.95] font-extrabold tracking-[-0.045em]">{name}</h1>
           <div className="mt-6 flex items-center gap-5">
-            <span className="text-sm font-bold tracking-[0.35em] text-ink-soft uppercase">Gia phả dòng họ</span>
+            <span className="text-base font-semibold text-ink-soft">Gia phả dòng họ</span>
             <span className="h-px flex-1 bg-line" />
           </div>
           {today && (
@@ -53,7 +61,7 @@ export default async function HomePage() {
           <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
             <Link
               href={clan?.founder_id ? "/tree" : "/people/new?type=root"}
-              className="rounded-full bg-son px-7 py-3.5 text-lg font-semibold text-on-son hover:bg-son-dark"
+              className="press rounded-full bg-son px-7 py-3.5 text-lg font-semibold text-on-son hover:bg-son-dark"
             >
               {clan?.founder_id ? "Xem cây gia phả" : isAdmin ? "Thêm Thủy tổ" : "Đề xuất Thủy tổ"}
             </Link>
@@ -84,38 +92,48 @@ export default async function HomePage() {
             </p>
             {featured.excerpt && <p className="mt-2 line-clamp-2 text-ink-soft">{featured.excerpt}</p>}
           </Link>
+        ) : tree?.root_id ? (
+          <ClanTreePreview tree={tree} />
         ) : (
           <div className="flex aspect-[4/3] flex-col items-center justify-center gap-4 rounded-[2rem] border border-dashed border-line bg-paper-dark p-8 text-center">
             <p className="text-2xl font-extrabold tracking-tight">Chưa có bản tin nào</p>
             <p className="max-w-sm text-ink-soft">Thông báo họp họ, giỗ tổ, tin vui tin buồn trong họ sẽ hiện ở đây.</p>
-            <Link href="/news/new" className="rounded-full bg-son px-5 py-2.5 font-semibold text-on-son hover:bg-son-dark">
+            <Link href="/news/new" className="press rounded-full bg-son px-5 py-2.5 font-semibold text-on-son hover:bg-son-dark">
               {isAdmin ? "Đăng bản tin đầu tiên" : "Gửi bản tin"}
             </Link>
           </div>
         )}
       </section>
 
+      {(heroImage || isAdmin) && (
       <ImageSlot
-        src={siteImage("hero")}
+        src={heroImage}
         alt={`Quê hương ${name}`}
         label="Ảnh nhà thờ họ / quê hương"
         hint={hint("hero")}
         className="aspect-[16/9] rounded-[2rem] sm:aspect-[8/3]"
       />
+      )}
 
       {/* ---------- Về dòng họ ---------- */}
       <section className="grid gap-12 py-24 lg:grid-cols-2 lg:gap-16">
         <div>
           <h2 className="text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl">Về dòng họ</h2>
-          <ImageSlot
-            src={siteImage("about")}
-            alt="Ảnh giới thiệu dòng họ"
-            label="Ảnh giới thiệu (bàn thờ tổ, gia phả cổ, họp họ…)"
-            hint={hint("about")}
-            className="mt-8 aspect-[4/3] rounded-3xl border border-line"
-          />
+          {aboutImage || isAdmin ? (
+            <ImageSlot
+              src={aboutImage}
+              alt="Ảnh giới thiệu dòng họ"
+              label="Ảnh giới thiệu (bàn thờ tổ, gia phả cổ, họp họ…)"
+              hint={hint("about")}
+              className="mt-8 aspect-[4/3] rounded-3xl border border-line"
+            />
+          ) : featured && tree?.root_id ? (
+            <div className="mt-8">
+              <ClanTreePreview tree={tree} />
+            </div>
+          ) : null}
           <div className="mt-8 flex items-start gap-6 border-t border-line pt-8">
-            <p className="text-6xl font-extralight tracking-tight tabular-nums">{clan?.generation_count || "—"}</p>
+            <p className="text-6xl font-extralight tracking-tight tabular-nums">{clan?.generation_count ? <CountUp value={clan.generation_count} /> : "—"}</p>
             <div>
               <p className="text-xl font-bold">đời được ghi trong gia phả</p>
               <p className="mt-1 text-ink-soft">{clan?.origin_place ? `Quê gốc: ${clan.origin_place}` : "Quê gốc: chưa cập nhật"}</p>
@@ -179,18 +197,20 @@ export default async function HomePage() {
               <p className="mt-3 text-xl text-ink-soft">Thông báo, sự kiện, tin vui tin buồn trong họ.</p>
             </div>
             <div className="flex gap-3">
-              <Link href="/news/new" className="rounded-full border border-line bg-surface px-5 py-2.5 font-semibold hover:bg-paper">
+              <Link href="/news/new" className="press rounded-full border border-line bg-surface px-5 py-2.5 font-semibold hover:bg-paper">
                 {isAdmin ? "Đăng bản tin" : "Gửi bản tin"}
               </Link>
-              <Link href="/news" className="flex items-center gap-2 rounded-full bg-son px-5 py-2.5 font-semibold text-on-son hover:bg-son-dark">
+              <Link href="/news" className="press flex items-center gap-2 rounded-full bg-son px-5 py-2.5 font-semibold text-on-son hover:bg-son-dark">
                 Tất cả <IconArrowRight size={18} />
               </Link>
             </div>
           </div>
           {grid.length > 0 ? (
             <div className="mt-12 grid gap-6 md:grid-cols-2">
-              {grid.map((p) => (
-                <NewsCard key={p.id} post={p} />
+              {grid.map((p, i) => (
+                <Reveal key={p.id} delay={(i % 2) * 90}>
+                  <NewsCard post={p} />
+                </Reveal>
               ))}
             </div>
           ) : (
@@ -208,11 +228,11 @@ export default async function HomePage() {
           <p className="mx-auto mt-4 max-w-xl text-lg text-on-band-soft">
             Mỗi con số là công sức của con cháu cùng nhau ghi chép, bổ sung gia phả.
           </p>
-          <div className="mt-14 grid gap-10 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-on-band/15">
+          <Reveal className="mt-14 grid gap-10 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-on-band/15">
             <Stat label="Người trong gia phả" value={clan?.person_count ?? 0} />
             <Stat label="Đời được ghi lại" value={clan?.generation_count ?? 0} />
             <Stat label="Con cháu tham gia" value={clan?.member_count ?? 0} />
-          </div>
+          </Reveal>
         </div>
       </section>
 
@@ -220,7 +240,7 @@ export default async function HomePage() {
       <section className="pt-24">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h2 className="text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl">Sự kiện sắp tới</h2>
-          <Link href="/events" className="flex items-center gap-2 rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark">
+          <Link href="/events" className="press flex items-center gap-2 rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark">
             Lịch giỗ & sự kiện <IconArrowRight size={18} />
           </Link>
         </div>
@@ -230,8 +250,10 @@ export default async function HomePage() {
               <IconIncense /> Ngày giỗ trong 30 ngày tới
             </h3>
             <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {memorialsSoon.map((m) => (
-                <MemorialCard key={`${m.person.id}-${m.date}`} m={m} />
+              {memorialsSoon.map((m, i) => (
+                <Reveal as="li" key={`${m.person.id}-${m.date}`} delay={i * 60}>
+                  <MemorialCard m={m} />
+                </Reveal>
               ))}
             </ul>
           </div>
@@ -268,7 +290,9 @@ function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="px-6">
       <p className="text-xl font-bold">{label}</p>
-      <p className="mt-2 text-7xl font-extralight tracking-tight tabular-nums sm:text-8xl">{value.toLocaleString("vi-VN")}</p>
+      <p className="mt-2 text-7xl font-extralight tracking-tight tabular-nums sm:text-8xl">
+        <CountUp value={value} />
+      </p>
     </div>
   );
 }
@@ -276,8 +300,8 @@ function Stat({ label, value }: { label: string; value: number }) {
 function MemorialCard({ m }: { m: MemorialOut }) {
   const s = solarParts(m.date);
   return (
-    <li>
-      <Link href={`/people/${m.person.id}`} className="flex items-center gap-3 rounded-3xl border border-line bg-surface p-4 hover:bg-paper-dark">
+    <>
+      <Link href={`/people/${m.person.id}`} className="lift flex items-center gap-3 rounded-3xl border border-line bg-surface p-4">
         <Avatar url={m.person.avatar_url} name={m.person.full_name} gender={m.person.gender} size={48} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-bold">{m.person.full_name}</p>
@@ -289,6 +313,6 @@ function MemorialCard({ m }: { m: MemorialOut }) {
           {untilLabel(m.days_until)}
         </span>
       </Link>
-    </li>
+    </>
   );
 }

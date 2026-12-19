@@ -42,7 +42,7 @@ export default async function MediaPage({ searchParams }: PageProps<"/media">) {
           <h1 className="text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl">Thư viện</h1>
           <p className="mt-3 max-w-xl text-xl text-ink-soft">Ảnh xưa, giấy tờ, gia phả viết tay — kỷ niệm chung của cả họ.</p>
         </div>
-        <Link href={person ? `/media/new?person=${person}` : "/media/new"} className="flex items-center gap-2 rounded-full bg-son px-6 py-3 font-semibold text-on-son hover:bg-son-dark">
+        <Link href={person ? `/media/new?person=${person}` : "/media/new"} className="press flex items-center gap-2 rounded-full bg-son px-6 py-3 font-semibold text-on-son hover:bg-son-dark">
           <IconPlus size={18} /> Tải ảnh lên
         </Link>
       </header>
@@ -64,7 +64,7 @@ export default async function MediaPage({ searchParams }: PageProps<"/media">) {
               key={t.label}
               href={href({ kind: t.value })}
               aria-current={active ? "page" : undefined}
-              className={`rounded-full border px-4 py-2 font-semibold transition ${active ? "border-son bg-son text-on-son" : "border-line hover:bg-paper-dark"}`}
+              className={`rounded-full border px-4 py-2 font-semibold transition-colors ${active ? "border-son bg-son text-on-son" : "border-line hover:bg-paper-dark"}`}
             >
               {t.label}
             </Link>
@@ -84,7 +84,7 @@ export default async function MediaPage({ searchParams }: PageProps<"/media">) {
       {total > PAGE && (
         <nav aria-label="Trang" className="flex items-center justify-center gap-3">
           {page > 1 && (
-            <Link href={href({ kind, page: page - 1 })} className="rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark">
+            <Link href={href({ kind, page: page - 1 })} className="press rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark">
               ← Trang trước
             </Link>
           )}
@@ -92,7 +92,7 @@ export default async function MediaPage({ searchParams }: PageProps<"/media">) {
             Trang {page} / {Math.ceil(total / PAGE)}
           </span>
           {page * PAGE < total && (
-            <Link href={href({ kind, page: page + 1 })} className="rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark">
+            <Link href={href({ kind, page: page + 1 })} className="press rounded-full border border-line px-5 py-2.5 font-semibold hover:bg-paper-dark">
               Trang sau →
             </Link>
           )}

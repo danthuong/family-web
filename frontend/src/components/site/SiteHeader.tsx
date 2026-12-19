@@ -88,7 +88,7 @@ export function SiteHeader({
   return (
     <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5">
       <div
-        className={`mx-auto flex max-w-6xl items-center gap-2 rounded-full border px-3 py-2 transition-all duration-300 sm:px-4 ${
+        className={`mx-auto flex max-w-6xl items-center gap-2 rounded-full border px-3 py-2 transition-[background-color,border-color,box-shadow] duration-300 sm:px-4 ${
           scrolled || mobile ? "shadow-soft border-line bg-surface/90 backdrop-blur-xl" : "border-transparent bg-transparent"
         }`}
       >
