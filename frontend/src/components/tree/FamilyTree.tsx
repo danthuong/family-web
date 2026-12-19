@@ -3,6 +3,7 @@
 import "@xyflow/react/dist/style.css";
 
 import {
+  BaseEdge,
   Handle,
   MiniMap,
   Position,
@@ -11,6 +12,7 @@ import {
   useReactFlow,
   useViewport,
   type Edge,
+  type EdgeProps,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
@@ -20,7 +22,7 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { Avatar } from "@/components/people/Avatar";
 import { PersonPicker } from "@/components/people/PersonPicker";
-import { TreeBackdrop } from "@/components/tree/TreeBackdrop";
+import { TreeBackdrop, createBackdropAnchor } from "@/components/tree/TreeBackdrop";
 import {
   IconArrowRight,
   IconBranch,
@@ -31,6 +33,7 @@ import {
   IconIncense,
   IconLink,
   IconLocate,
+  IconPin,
   IconMinus,
   IconPlus,
   IconRings,
@@ -121,7 +124,7 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
         </span>
       )}
       <div
-        className={`tree-card flex items-center rounded-[14px] ${focus ? "outline-2 outline-offset-4 outline-bronze" : ""}`}
+        className={`tree-card flex flex-col rounded-[14px] ${focus ? "outline-2 outline-offset-4 outline-bronze" : ""}`}
         data-root={isRoot}
         data-lineage={inLineage}
         data-placeholder={people.every((p) => p.is_placeholder) || undefined}
@@ -129,8 +132,8 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
         {people.map((p, i) => (
           <Fragment key={p.id}>
             {i > 0 && (
-              <span aria-hidden className="relative flex h-14 items-center justify-center self-center" style={{ width: COUPLE_GAP }}>
-                <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-line" />
+              <span aria-hidden className="relative flex items-center justify-center" style={{ height: COUPLE_GAP }}>
+                <span className="absolute inset-x-4 top-1/2 h-px -translate-y-1/2 bg-line" />
                 <span className="relative flex size-6 items-center justify-center rounded-full border border-line bg-surface text-bronze">
                   <IconRings size={14} />
                 </span>
@@ -182,15 +185,46 @@ const UnitCard = memo(function UnitCard({ id, data }: NodeProps<UnitNode>) {
         </div>
       )}
       <Handle type="source" position={Position.Bottom} className="!opacity-0" isConnectable={false} />
+      {/* Con trong cột dọc: đường nối rẽ vào cạnh trái, ngang tầm người trong họ. */}
+      <Handle id="side" type="target" position={Position.Left} className="!opacity-0" isConnectable={false} style={{ top: CARD_H / 2 + 1 }} />
     </div>
   );
 });
 
-const nodeTypes = { unit: UnitCard };
-const noop = () => {};
-const FIT = { maxZoom: 1, minZoom: 0.45, padding: 0.12, duration: 500 } as const;
+/** Đường gấp khúc qua các điểm, bo tròn ở mỗi góc. */
+function roundedPath(pts: [number, number][], radius = 12) {
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [px, py] = pts[i - 1], [x, y] = pts[i], [nx, ny] = pts[i + 1];
+    const r = Math.min(radius, Math.hypot(x - px, y - py) / 2, Math.hypot(nx - x, ny - y) / 2);
+    const ax = x - Math.sign(x - px) * r, ay = y - Math.sign(y - py) * r;
+    const bx = x + Math.sign(nx - x) * r, by = y + Math.sign(ny - y) * r;
+    d += ` L${ax},${ay} Q${x},${y} ${bx},${by}`;
+  }
+  const [lx, ly] = pts[pts.length - 1];
+  return `${d} L${lx},${ly}`;
+}
 
-type Row = { y: number; generation: number | null };
+type StackEdgeType = Edge<{ trunkX: number; bendY: number }, "stack">;
+/** Nối cha mẹ với con trong cột dọc: xuống, sang đường nhánh bên trái cột, chạy dọc rồi rẽ vào thẻ con. */
+function StackEdge({ sourceX, sourceY, targetX, targetY, data, style }: EdgeProps<StackEdgeType>) {
+  const { trunkX, bendY } = data!;
+  const path = roundedPath([
+    [sourceX, sourceY],
+    [sourceX, bendY],
+    [trunkX, bendY],
+    [trunkX, targetY],
+    [targetX, targetY],
+  ]);
+  return <BaseEdge path={path} style={style} />;
+}
+
+const nodeTypes = { unit: UnitCard };
+const edgeTypes = { stack: StackEdge };
+const noop = () => {};
+const FIT_PADDING = 0.12;
+
+type Row = { y: number; height: number; generation: number | null };
 
 /** Các dải đời nằm sau cây, đi theo khi kéo / phóng to. */
 function GenerationBands({ rows, minX, maxX }: { rows: Row[]; minX: number; maxX: number }) {
@@ -203,7 +237,7 @@ function GenerationBands({ rows, minX, maxX }: { rows: Row[]; minX: number; maxX
           <div
             key={r.y}
             className={`absolute border-t border-line/70 ${i % 2 ? "bg-paper-dark/40" : ""}`}
-            style={{ left: minX - pad, width: maxX - minX + pad * 2, top: r.y - (LEVEL_H - CARD_H) / 2 + 8, height: LEVEL_H }}
+            style={{ left: minX - pad, width: maxX - minX + pad * 2, top: r.y - (LEVEL_H - CARD_H) / 2 + 8, height: r.height }}
           />
         ))}
       </div>
@@ -214,12 +248,17 @@ function GenerationBands({ rows, minX, maxX }: { rows: Row[]; minX: number; maxX
 /** Cột "Đời" bám mép trái, luôn thấy dù kéo cây sang ngang. */
 function GenerationRail({ rows }: { rows: Row[] }) {
   const { y, zoom } = useViewport();
-  // Thu nhỏ nhiều thì các đời sát nhau: chỉ ghi cách quãng (1, 3, 5… hoặc 1, 5, 9…) để chữ không chồng lên nhau.
-  const step = Math.max(1, Math.ceil(44 / (LEVEL_H * zoom)));
+  // Thu nhỏ nhiều thì các đời sát nhau: bỏ bớt nhãn để chữ không chồng lên nhau.
+  const shown: Row[] = [];
+  for (const r of rows) {
+    const top = (r.y + CARD_H / 2) * zoom + y;
+    const prev = shown.at(-1);
+    if (!r.generation || top <= 28 || (prev && top - ((prev.y + CARD_H / 2) * zoom + y) < 48)) continue;
+    shown.push(r);
+  }
   return (
     <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-14 overflow-hidden border-r border-line/70 bg-surface sm:w-[72px]">
-      {rows.map((r) =>
-        r.generation && (r.generation - 1) % step === 0 && (r.y + CARD_H / 2) * zoom + y > 28 ? (
+      {shown.map((r) => (
           <div
             key={r.y}
             className="absolute inset-x-0 flex flex-col items-center"
@@ -228,20 +267,30 @@ function GenerationRail({ rows }: { rows: Row[] }) {
             <span className="text-[11px] leading-none text-ink-soft">Đời</span>
             <span className="mt-1 text-2xl leading-none font-semibold text-ink tabular-nums">{r.generation}</span>
           </div>
-        ) : null,
-      )}
+      ))}
     </div>
   );
 }
 
-function ControlButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+function ControlButton({
+  label,
+  onClick,
+  pressed,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  pressed?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={label}
       aria-label={label}
-      className="press flex size-10 items-center justify-center text-ink-soft hover:bg-paper-dark hover:text-ink"
+      aria-pressed={pressed}
+      className="press flex size-10 items-center justify-center text-ink-soft hover:bg-paper-dark hover:text-ink aria-pressed:text-bronze"
     >
       {children}
     </button>
@@ -274,6 +323,17 @@ function Tree({
   const [seen] = useState(() => new Set<string>());
   const wrapRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const [frame, setFrame] = useState({ w: 0, h: 0 });
+  // Nền đi theo cây (mặc định) hoặc ghim nền đứng yên.
+  const [anchored, setAnchored] = useState(true);
+  const [anchor] = useState(createBackdropAnchor);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setFrame({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // Thẻ gọi hàm chọn qua ref để danh sách thẻ không phải tính lại mỗi khi bố cục đổi.
   const selectRef = useRef<(id: string) => void>(() => {});
 
@@ -338,9 +398,8 @@ function Tree({
     return { units, edges, path };
   }, [layout, selectedId, rootId]);
 
-  const { nodes, edges, byId, rows, minX, maxX } = useMemo(() => {
+  const { nodes, edges, byId, rows, minX, maxX, minY, maxY } = useMemo(() => {
     const { units, links, byId } = layout;
-    const depthOf = (y: number) => Math.round(Math.abs(y) / LEVEL_H);
     const nodes: UnitNode[] = units.map((u) => {
       const fresh = !seen.has(u.id);
       return {
@@ -360,7 +419,7 @@ function Tree({
           isRoot: u.id === rootId,
           inLineage: lineage.units.has(u.id),
           fresh,
-          delay: Math.min(depthOf(u.y), 6) * 70,
+          delay: Math.min(u.depth, 6) * 70,
           direction,
           onSelect: (id: string) => selectRef.current(id),
           onExpand: expand,
@@ -374,33 +433,60 @@ function Tree({
         id: `${l.from}>${l.to}`,
         source: l.from,
         target: l.to,
-        type: "smoothstep",
+        ...(l.stack ? { type: "stack", targetHandle: "side", data: l.stack } : { type: "smoothstep", pathOptions: { borderRadius: 12 } }),
         zIndex: hot ? 1 : 0,
-        pathOptions: { borderRadius: 12 },
         style: {
           stroke: hot ? "var(--accent)" : "var(--wood)",
-          strokeOpacity: hot ? 1 : 0.62,
-          strokeWidth: hot ? 2.5 : 1.5,
+          strokeOpacity: hot ? 1 : l.kind === "biological" ? 0.9 : 0.6,
+          strokeWidth: hot ? 2.75 : l.kind === "biological" ? 2 : 1.5,
           strokeDasharray: l.kind === "biological" ? undefined : "5 5",
         },
       };
     });
-    const rowMap = new Map<number, Row>();
+    // Mỗi đời một dải, nhãn "Đời" ghi một lần ở đầu dải.
+    const genAt = new Map<number, number | null>();
     let minX = Infinity;
     let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
     for (const u of units) {
       minX = Math.min(minX, u.x);
       maxX = Math.max(maxX, u.x + u.width);
-      const gen = byId.get(u.id)?.generation ?? null;
-      if (!rowMap.has(u.y)) rowMap.set(u.y, { y: u.y, generation: gen });
+      minY = Math.min(minY, u.y - 28); // chừa nhãn "Thủy tổ" phía trên
+      maxY = Math.max(maxY, u.y + u.height + 36); // và nút "N con" phía dưới
+      if (!genAt.get(u.depth)) genAt.set(u.depth, byId.get(u.id)?.generation ?? null);
     }
-    const rows = [...rowMap.values()].sort((a, b) => a.y - b.y);
-    return { nodes, edges, byId, rows, minX, maxX };
+    const rows: Row[] = layout.rows
+      .filter((r) => genAt.has(r.depth))
+      .map((r) => ({ y: r.y, height: r.height, generation: genAt.get(r.depth) ?? null }))
+      .sort((a, b) => a.y - b.y);
+    return { nodes, edges, byId, rows, minX, maxX, minY, maxY };
   }, [layout, collapsed, loading, selectedId, focusId, rootId, lineage, direction, expand, toggle, seen]);
 
   useEffect(() => {
     for (const n of nodes) seen.add(n.id);
   }, [nodes, seen]);
+
+  // Thu nhỏ tối đa = cả cây vừa khít khung (không cho thu nhỏ hơn nữa, cây sẽ lọt thỏm giữa nền).
+  const minZoom = useMemo(() => {
+    if (!frame.w || !Number.isFinite(minX)) return 0.05;
+    const k = 1 + 2 * FIT_PADDING;
+    const fit = Math.min(frame.w / ((maxX - minX) * k), frame.h / ((maxY - minY) * k));
+    return Math.max(0.02, Math.min(fit, 0.9));
+  }, [frame, minX, maxX, minY, maxY]);
+  const fit = useMemo(() => ({ padding: FIT_PADDING, minZoom, maxZoom: 1, duration: 500 }), [minZoom]);
+  // "Vừa màn hình": đúng mức thu nhỏ tối đa, cây nằm giữa khung.
+  const fitTree = useCallback(() => {
+    const w = wrapRef.current?.clientWidth ?? frame.w;
+    const h = wrapRef.current?.clientHeight ?? frame.h;
+    anchor.recenter();
+    flow.setViewport(
+      { x: w / 2 - ((minX + maxX) / 2) * minZoom, y: h / 2 - ((minY + maxY) / 2) * minZoom, zoom: minZoom },
+      { duration: 500 },
+    );
+  }, [flow, anchor, frame, minX, maxX, minY, maxY, minZoom]);
+  // Kích thước khung đọc ngay lúc di chuyển (lần đầu có thể chạy trước khi đo xong).
+  const frameSize = () => ({ w: wrapRef.current?.clientWidth ?? 0, h: wrapRef.current?.clientHeight ?? 0 });
 
   const centerOn = useCallback(
     (personId: string, zoom = 1) => {
@@ -408,8 +494,9 @@ function Tree({
       if (!n) return false;
       // Màn hình rộng: bảng thông tin chiếm 340px bên phải → đặt thẻ vào giữa phần còn lại.
       const panel = (wrapRef.current?.clientWidth ?? 0) >= 640 ? 170 / zoom : 0;
-      const width = n.data.people.length * CARD_W + (n.data.people.length - 1) * COUPLE_GAP;
-      flow.setCenter(n.position.x + width / 2 + panel, n.position.y + CARD_H / 2, { zoom, duration: 600 });
+      // Vợ/chồng nằm dưới người trong họ trong cùng thẻ → canh đúng người được tìm.
+      const row = Math.max(0, n.data.people.findIndex((p) => p.id === personId));
+      flow.setCenter(n.position.x + CARD_W / 2 + panel, n.position.y + row * (CARD_H + COUPLE_GAP) + CARD_H / 2, { zoom, duration: 600 });
       return true;
     },
     [nodes, flow],
@@ -425,9 +512,9 @@ function Tree({
       const w = wrapRef.current?.clientWidth ?? 1000;
       if (!root) return;
       const zoom = w < 640 ? 0.7 : 0.9;
-      const rootW = root.data.people.length * CARD_W + (root.data.people.length - 1) * COUPLE_GAP;
       const top = direction === "down" ? 56 : (wrapRef.current?.clientHeight ?? 600) - CARD_H * zoom - 72;
-      flow.setViewport({ x: w / 2 - (root.position.x + rootW / 2) * zoom, y: top - root.position.y * zoom, zoom });
+      anchor.recenter();
+      flow.setViewport({ x: w / 2 - (root.position.x + CARD_W / 2) * zoom, y: top - root.position.y * zoom, zoom });
     }, 30);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy một lần khi mở
@@ -441,8 +528,7 @@ function Tree({
       const n = nodes.find((x) => x.data.people.some((p) => p.id === personId));
       if (!wrap || !n || wrap.clientWidth < 640) return;
       const box = wrap.getBoundingClientRect();
-      const width = n.data.people.length * CARD_W + (n.data.people.length - 1) * COUPLE_GAP;
-      const right = flow.flowToScreenPosition({ x: n.position.x + width, y: n.position.y }).x - box.left;
+      const right = flow.flowToScreenPosition({ x: n.position.x + CARD_W, y: n.position.y }).x - box.left;
       const limit = box.width - 340;
       if (right > limit) {
         const v = flow.getViewport();
@@ -463,17 +549,24 @@ function Tree({
   return (
     <div ref={wrapRef} className="giapha-tree relative h-[calc(100dvh-13rem)] min-h-[520px] overflow-hidden rounded-[20px] border border-line">
       <GenerationBands rows={rows} minX={minX} maxX={maxX} />
-      <TreeBackdrop />
+      <TreeBackdrop minZoom={minZoom} anchored={anchored} anchor={anchor} />
       <ReactFlow
         className={`transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"}`}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
-        fitViewOptions={FIT}
+        edgeTypes={edgeTypes}
+        fitViewOptions={fit}
+        // Nền đi theo cây: báo cho nền biết khung nhìn đổi do người dùng kéo/cuộn hay do nút bấm.
+        onMove={(e, vp) => {
+          const { w, h } = frameSize();
+          anchor.move(vp, Boolean(e), w, h);
+        }}
+        onMoveEnd={(e) => anchor.end(Boolean(e))}
         // React Flow tắt sự kiện chuột trên node không chọn/kéo được; có onNodeClick thì nút bên trong thẻ mới bấm được.
         onNodeClick={noop}
         onPaneClick={() => setSelectedId(null)}
-        minZoom={0.05}
+        minZoom={minZoom}
         maxZoom={2}
         nodesDraggable={false}
         nodesConnectable={false}
@@ -506,8 +599,27 @@ function Tree({
           <IconMinus size={18} />
         </ControlButton>
         <span className="h-px bg-line" />
-        <ControlButton label="Vừa màn hình" onClick={() => flow.fitView(FIT)}>
+        <ControlButton
+          label="Vừa màn hình"
+          onClick={fitTree}
+        >
           <IconFit size={18} />
+        </ControlButton>
+        <span className="h-px bg-line" />
+        <ControlButton
+          label={anchored ? "Nền đang đi theo cây — bấm để ghim nền" : "Nền đang ghim — bấm để nền đi theo cây"}
+          pressed={anchored}
+          onClick={() => {
+            if (!anchored) {
+              anchor.recenter();
+              const { w, h } = frameSize();
+              anchor.move(flow.getViewport(), false, w, h);
+              anchor.end(false);
+            }
+            setAnchored(!anchored);
+          }}
+        >
+          {anchored ? <IconLink size={18} /> : <IconPin size={18} />}
         </ControlButton>
         {meInTree && meId && (
           <>
