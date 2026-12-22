@@ -1,4 +1,4 @@
-"""Middleware ASGI thuần: header bảo mật, chống CSRF, giới hạn kích thước body."""
+"""Middleware ASGI thuần: header bảo mật, chống CSRF, giới hạn body, chặn NUL trên URL."""
 
 import json
 from urllib.parse import urlsplit
@@ -83,6 +83,24 @@ class CSRFMiddleware:
             or (fetch_site is not None and fetch_site not in (b"same-origin", b"none"))
         ):
             await _reject(send, 403, "Yêu cầu không hợp lệ.")
+            return
+        await self.app(scope, receive, send)
+
+
+class NulByteMiddleware:
+    """Chặn ký tự NUL trên URL (đường dẫn và mọi tham số): Postgres không nhận, chỉ gây lỗi 500.
+    Body JSON thì StrictModel lo."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and (
+            b"%00" in scope.get("query_string", b"")
+            or b"\x00" in scope.get("query_string", b"")
+            or "\x00" in scope["path"]
+        ):
+            await _reject(send, 400, "Yêu cầu không hợp lệ.")
             return
         await self.app(scope, receive, send)
 

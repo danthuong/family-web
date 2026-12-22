@@ -111,7 +111,7 @@ async def _target_names(db: DB, logs: list[AuditLog]) -> dict[tuple[str, str], s
 async def activity(
     db: DB,
     entity: Annotated[str | None, Query(max_length=40)] = None,
-    before_id: int | None = None,
+    before_id: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
     auth: bool = False,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> ActivityPage:

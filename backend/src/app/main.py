@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, FastAPI
+import json
+
+from fastapi import APIRouter, Depends, FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
 
 from app.api import (
     admin_misc,
@@ -17,7 +20,20 @@ from app.api import (
 )
 from app.api.deps import require_admin, require_member
 from app.core.config import get_settings
-from app.core.middleware import BodySizeLimitMiddleware, CSRFMiddleware, SecurityHeadersMiddleware
+from app.core.middleware import (
+    BodySizeLimitMiddleware,
+    CSRFMiddleware,
+    NulByteMiddleware,
+    SecurityHeadersMiddleware,
+)
+
+
+async def _validation_error(_: Request, exc: RequestValidationError) -> Response:
+    """Như mặc định của FastAPI nhưng không lặp lại dữ liệu đã gửi (có thể là mật khẩu).
+    ensure_ascii: `loc` có thể chứa tên trường do client đặt, kể cả ký tự không mã hoá được."""
+    detail = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]
+    body = json.dumps({"detail": detail}, ensure_ascii=True)
+    return Response(body, status_code=422, media_type="application/json")
 
 
 def create_app() -> FastAPI:
@@ -31,7 +47,10 @@ def create_app() -> FastAPI:
         openapi_url=None if settings.is_prod else "/api/openapi.json",
     )
 
+    app.add_exception_handler(RequestValidationError, _validation_error)  # type: ignore[arg-type]
+
     # Thứ tự: middleware thêm sau chạy trước.
+    app.add_middleware(NulByteMiddleware)
     app.add_middleware(CSRFMiddleware, settings=settings)
     app.add_middleware(
         BodySizeLimitMiddleware,

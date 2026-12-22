@@ -44,6 +44,7 @@
 | ✅ | CSP có nonce + `strict-dynamic` (chặn cả `eval` — đã thử bằng trình duyệt), `frame-ancestors 'none'`, HSTS preload, nosniff, Referrer-Policy, Permissions-Policy |
 | ✅ | Markdown không render HTML; React tự escape |
 | ✅ | Chỉ truy vấn tham số hoá (ruff `S608`); Pydantic chặt, không nhận trường lạ; giới hạn kích thước body |
+| ✅ | Ký tự NUL / Unicode hỏng bị từ chối ở mọi body (`StrictModel`) và URL (`NulByteMiddleware`); `%` `_` trong ô tìm kiếm được escape; lỗi 422 không lặp lại dữ liệu đã gửi. Test tấn công từng ô nhập: `backend/tests/test_injection.py` |
 | ✅ | Upload: URL ký có hạn 5 phút, khoá loại/dung lượng; ảnh được **encode lại** (xoá GPS/EXIF), PDF có mã chạy tự động bị từ chối; vùng cách ly trước khi duyệt; bucket private, xem qua link ký vài phút |
 | ✅ | Chống gửi trùng: `Idempotency-Key` cho tạo đề xuất/bản tin/upload; chặn đề xuất y hệt đang chờ |
 

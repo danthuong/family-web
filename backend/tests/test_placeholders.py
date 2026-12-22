@@ -405,4 +405,3 @@ async def test_link_existing_as_grandchild(admin: AsyncClient) -> None:  # noqa:
     # Đã có cha/mẹ thì không nối làm cháu được nữa.
     again = await check(admin, "relation_create", {"relation": {**link, "parent_id": f["bac"]}})
     assert "has_parents" in codes(again)
-

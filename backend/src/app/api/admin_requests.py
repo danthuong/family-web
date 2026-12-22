@@ -20,7 +20,7 @@ async def list_requests(
     status_: Annotated[RequestStatus, Query(alias="status")] = RequestStatus.PENDING,
     kind: RequestKind | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> RequestPage:
     cond = [ChangeRequest.status == status_]
     if kind:

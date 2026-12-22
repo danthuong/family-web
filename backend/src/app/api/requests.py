@@ -198,7 +198,7 @@ async def mine(
     auth: Member,
     db: DB,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> RequestPage:
     stmt = base_query().where(ChangeRequest.submitted_by == auth.user.id)
     total = (

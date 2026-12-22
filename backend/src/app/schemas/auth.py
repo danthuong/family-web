@@ -1,16 +1,26 @@
 import uuid
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.core.normalize import PersonName
 from app.core.security import PASSWORD_MAX
+from app.core.text import has_unstorable_text
 from app.models.enums import UserRole, UserStatus
 
 
 class StrictModel(BaseModel):
-    """Không nhận trường lạ; tự cắt khoảng trắng đầu/cuối chuỗi."""
+    """Gốc của mọi body gửi lên: không nhận trường lạ, tự cắt khoảng trắng đầu/cuối chuỗi,
+    từ chối ký tự không lưu được (NUL, surrogate lẻ) ở bất kỳ ô nào."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _storable_text(cls, data: Any) -> Any:
+        if has_unstorable_text(data):
+            raise ValueError("Nội dung có ký tự không hợp lệ. Hãy xoá phần vừa dán rồi gõ lại.")
+        return data
 
 
 class RegisterIn(StrictModel):

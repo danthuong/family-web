@@ -96,12 +96,18 @@ async def list_users(
     filter: UserFilter = UserFilter.PENDING,
     q: Annotated[str | None, Query(max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> AdminUserPage:
     base = _filter(select(User), filter)
     if q:
-        term = f"%{q.strip()}%"
-        base = base.where(or_(User.email.ilike(term), User.full_name.ilike(term)))
+        # autoescape: "%" và "_" người dùng gõ là ký tự thường, không phải ký tự đại diện của LIKE.
+        term = q.strip()
+        base = base.where(
+            or_(
+                User.email.icontains(term, autoescape=True),
+                User.full_name.icontains(term, autoescape=True),
+            )
+        )
     total = (await db.execute(select(func.count()).select_from(base.subquery()))).scalar_one()
     rows = await db.execute(
         base.add_columns(Approver.full_name, Person.full_name)
