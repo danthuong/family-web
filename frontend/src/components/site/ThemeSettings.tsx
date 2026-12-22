@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { IconSliders } from "@/components/site/Icons";
-import { TEXT_COOKIE, THEME_COOKIE, type TextPref, type ThemePref } from "@/lib/constants";
+import { TEXT_COOKIE, THEME_COOKIE, THEME_FADE_EVENT, type TextPref, type ThemePref } from "@/lib/constants";
 
 const YEAR = 60 * 60 * 24 * 365;
 
@@ -16,6 +17,24 @@ function setCookie(name: string, value: string | null) {
 function readTheme(): ThemePref {
   const t = document.documentElement.dataset.theme;
   return t === "light" || t === "dark" ? t : "auto";
+}
+
+const isDark = (v: ThemePref) =>
+  v === "auto" ? window.matchMedia("(prefers-color-scheme: dark)").matches : v === "dark";
+
+/**
+ * Đổi giao diện bằng cách tan dần cả trang (nền, chữ, thẻ, tranh nhà thờ, cây gia phả) thay vì đổi phụt một cái.
+ * Trình duyệt chụp trang cũ rồi mờ dần sang trang mới đang chạy, nên không phải tô lại từng nét của tranh.
+ * Trình duyệt cũ không hỗ trợ, hoặc người dùng chọn giảm chuyển động: đổi ngay. Thời lượng ở globals.css.
+ */
+function fadePage(apply: () => void) {
+  if (!("startViewTransition" in document) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    apply();
+    return;
+  }
+  window.dispatchEvent(new Event(THEME_FADE_EVENT)); // tranh nhà thờ lướt chậm lại để hình cũ và mới không lệch nhau
+  // Bấm liên tục thì lần trước bị bỏ ngang, không phải lỗi.
+  document.startViewTransition(apply).ready.catch(() => {});
 }
 
 function Segmented<T extends string>({
@@ -60,21 +79,30 @@ export function ThemeSettings() {
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false);
+    const onDown = (e: MouseEvent) => {
+      // Trong lúc trang đang tan màu, trình duyệt báo mọi cú bấm là bấm vào <html>: không phải bấm ra ngoài bảng.
+      if (e.target === document.documentElement) return;
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
+    // Bắt từ ngoài vào (capture): khung cây gia phả chặn sự kiện chuột bên trong nó.
+    document.addEventListener("mousedown", onDown, true);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("mousedown", onDown, true);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
   function changeTheme(v: ThemePref) {
-    setTheme(v);
     const root = document.documentElement;
-    if (v === "auto") delete root.dataset.theme;
-    else root.dataset.theme = v;
+    const apply = () => {
+      flushSync(() => setTheme(v));
+      if (v === "auto") delete root.dataset.theme;
+      else root.dataset.theme = v;
+    };
+    if (isDark(readTheme()) === isDark(v)) apply();
+    else fadePage(apply);
     setCookie(THEME_COOKIE, v === "auto" ? null : v);
   }
 

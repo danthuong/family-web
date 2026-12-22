@@ -42,6 +42,12 @@ Cả 6 giai đoạn trong `docs/PLAN.md` đã xong. Việc còn lại là **depl
     phả hệ theo từng đời (số "đời.thứ tự"), bảng tra tên. Người còn sống chỉ in tên và năm sinh.
   - "Gửi thử" thông báo: chờ service worker báo lại, rồi chỉ cách bật trong hệ điều hành nếu không thấy hiện.
   - Chỉnh giao diện: thẻ bản tin, danh sách thành viên theo đời, thông báo, xưng hô, lịch giỗ, hồ sơ, cây trên điện thoại.
+- Tranh nhà thờ họ ở trang chủ (2026-12-22, `frontend/src/components/scenes/`):
+  - SVG vẽ lại từ ảnh thật, một cú máy sân → cửa bức bàn → bàn thờ cụ Tổ rồi lùi ra, lặp liền mạch. Đường đi và tốc độ ở
+    `camera.ts`; `PorchScene` phải giữ đúng tỉ lệ `K` với `FrontHouse` để hai cảnh trùng khít. Màu sáng/tối ở `scenes.css`.
+  - Có `images/hero.*` hoặc `images/about.*` thì ảnh thay tranh.
+  - Đổi Sáng/Tối thì cả trang tan dần (View Transitions, `ThemeSettings.tsx`).
+  - Chưa làm: `TempleDrawing` (nền cây, trang đăng nhập, bìa bản in) vẫn là nhà thờ hai tầng mái tự nghĩ, chưa giống nhà thật.
 
 ## Trạng thái kiểm thử
 - Backend 183 test pass; ruff sạch. Frontend tsc/eslint/build sạch. pip-audit + npm audit: 0 lỗ hổng.

@@ -1,6 +1,6 @@
 # Ảnh trang trí
 
-Đặt ảnh vào đây với đúng tên file (đuôi .jpg, .png, .webp hoặc .svg đều được). Chưa có ảnh thì trang hiện ô giữ chỗ.
+Đặt ảnh vào đây với đúng tên file (đuôi .jpg, .png, .webp hoặc .svg đều được). Không đặt ảnh `hero` và `about` thì trang chủ hiện tranh vẽ nhà thờ họ và tượng cụ Tổ (tự chuyển cảnh, đổi theo giao diện sáng / tối). Đặt ảnh vào là ảnh thay tranh.
 
 | File | Dùng ở | Kích thước gợi ý |
 | --- | --- | --- |

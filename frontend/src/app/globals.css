@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Màu và chuyển động của tranh nhà thờ họ. */
+@import "../components/scenes/scenes.css";
 
 /* `dark:` = người dùng chọn Tối, hoặc để Tự động mà hệ điều hành đang tối.
    Chỉ trên màn hình: in ra giấy luôn dùng bản sáng (giấy trắng mực đen). */
@@ -209,6 +211,13 @@ body {
 .stagger > *:nth-child(4) { animation-delay: 150ms; }
 .stagger > *:nth-child(5) { animation-delay: 200ms; }
 .stagger > *:nth-child(n + 6) { animation-delay: 250ms; }
+
+/* Đổi Sáng / Tối: cả trang tan dần (components/site/ThemeSettings.tsx). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 700ms;
+  animation-timing-function: ease-in-out;
+}
 
 /* Hiện dần khi cuộn tới (components/site/Reveal.tsx). */
 .reveal {

@@ -1,0 +1,130 @@
+/* Tranh nhà thờ họ (components/scenes). Sáng: màu nước trên nền kem. Tối: cảnh đêm, đèn trong nhà hắt ra. */
+.sc-stage {
+  --sc-ink: #7a4a2b;
+  --sc-sky: #d3e8ef;
+  --sc-sky2: #fff5e4;
+  --sc-cloud: #fffdf8;
+  --sc-far: #c3d6a6;
+  --sc-roof: #e2946a;
+  --sc-roof2: #cb7650;
+  --sc-wood: #b9523c;
+  --sc-wood2: #8c3a2a;
+  --sc-wood3: #d0745a;
+  --sc-stone: #dfe3e5;
+  --sc-stone2: #aab3ba;
+  --sc-wall: #fbf8f2;
+  --sc-lion: #fdfaf3;
+  --sc-lion2: #e8dfcd;
+  --sc-tile: #f1bfa1;
+  --sc-tile2: #d99775;
+  --sc-leaf: #97b86c;
+  --sc-leaf2: #6a8f4c;
+  --sc-gold: #e3ae4c;
+  --sc-gold2: #a8741d;
+  --sc-cape: #d2382f;
+  --sc-robe: #a8342a;
+  --sc-robe2: #7a221b;
+  --sc-face: #fdf0e0;
+  --sc-hair: #2b211c;
+  --sc-lotus: #f0a3b8;
+  --sc-lotus2: #dd7494;
+  --sc-lamp: #f7d673;
+  --sc-brick: #f4d8c6;
+  --sc-brick2: #e5bda6;
+  --sc-dark: #5e3224;
+  --sc-glass: #fae6c8;
+  --sc-glow: #ffe3a0;
+  --sc-blue: #4a76a8;
+  --sc-bark: #96683f;
+  --sc-smoke: rgb(255 255 255 / 0.85);
+  background: var(--sc-sky2);
+}
+.sc-stage {
+  @variant dark {
+    --sc-ink: #9f7d52;
+    --sc-sky: #0f1322;
+    --sc-sky2: #2a2f47;
+    --sc-cloud: #343a54;
+    --sc-far: #1d2a2a;
+    --sc-roof: #7d4431;
+    --sc-roof2: #592f22;
+    --sc-wood: #702e22;
+    --sc-wood2: #401913;
+    --sc-wood3: #8c4232;
+    --sc-stone: #585d69;
+    --sc-stone2: #747a87;
+    --sc-wall: #3f434f;
+    --sc-lion: #c3bbad;
+    --sc-lion2: #928a7d;
+    --sc-tile: #50312a;
+    --sc-tile2: #6b4336;
+    --sc-leaf: #56744a;
+    --sc-leaf2: #3a5233;
+    --sc-gold: #cf9f45;
+    --sc-gold2: #7d5a1f;
+    --sc-cape: #a82c25;
+    --sc-robe: #7a241d;
+    --sc-robe2: #47130f;
+    --sc-face: #f0dfc9;
+    --sc-hair: #17110e;
+    --sc-lotus: #cf7a95;
+    --sc-lotus2: #a65773;
+    --sc-lamp: #f0c65a;
+    --sc-brick: #45231b;
+    --sc-brick2: #653629;
+    --sc-dark: #1c0d09;
+    --sc-glass: #f0be68;
+    --sc-glow: #ffc765;
+    --sc-blue: #45678f;
+    --sc-bark: #5a4029;
+    --sc-smoke: rgb(255 240 215 / 0.45);
+  }
+}
+/* Khung vẽ 1600×600 phủ kín ô tranh; ô hẹp hơn thì cắt đều hai bên. */
+.sc-box {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  aspect-ratio: 8 / 3;
+  translate: -50% 0;
+}
+.sc-layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+.sc-layer > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sc-han {
+  font-family: "Noto Serif TC", "Noto Serif CJK TC", "Songti TC", "PMingLiU", serif;
+}
+
+/* Chuyển động sống. Chỉ dùng transform và opacity để trình duyệt không phải vẽ lại tranh. */
+.sc-drift { animation: sc-drift 16s ease-in-out infinite alternate; }
+.sc-drift.slow { animation-duration: 24s; }
+.sc-sway { animation: sc-sway 5s ease-in-out infinite alternate; }
+.sc-breath { animation: sc-breath 4.5s ease-in-out infinite alternate; }
+.sc-flame { animation: sc-flame 1.7s ease-in-out infinite alternate; }
+.sc-smoke { opacity: 0; animation: sc-smoke 7.5s linear calc(var(--k) * -2.5s) infinite; }
+.sc-smoke path { filter: blur(4px); }
+.sc-ember { fill: var(--sc-glow); }
+@keyframes sc-drift { from { transform: translateX(-22px); } to { transform: translateX(34px); } }
+@keyframes sc-sway { from { transform: rotate(-1.1deg); } to { transform: rotate(1.3deg); } }
+@keyframes sc-breath { from { opacity: 0.6; } to { opacity: 1; } }
+@keyframes sc-flame { from { transform: scale(0.92, 0.9) skewX(-3deg); } to { transform: scale(1, 1.08) skewX(3deg); } }
+@keyframes sc-smoke {
+  0% { transform: translateY(24px); opacity: 0; }
+  30% { opacity: 0.65; }
+  100% { transform: translateY(-110px); opacity: 0; }
+}
+
+/* Tạm dừng hoặc cuộn khuất thì mọi thứ đứng yên. */
+.sc-stage[data-running="false"] * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .sc-stage * { animation: none !important; }
+}

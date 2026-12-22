@@ -10,3 +10,6 @@ export const THEME_COOKIE = "giapha_theme"; // "light" | "dark" | không có = t
 export const TEXT_COOKIE = "giapha_text"; // "large" | không có = vừa
 export type ThemePref = "light" | "dark" | "auto";
 export type TextPref = "normal" | "large";
+
+/** Phát trên window khi trang bắt đầu tan màu giữa Sáng và Tối. */
+export const THEME_FADE_EVENT = "giapha:theme-fade";

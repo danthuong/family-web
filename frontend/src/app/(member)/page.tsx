@@ -4,6 +4,7 @@ import ReactMarkdown from "react-markdown";
 import { ClanTreePreview } from "@/components/home/ClanTreePreview";
 import { EventRow, NewsCard, PostCoverFallback } from "@/components/news/NewsCard";
 import { IconArrowRight, IconIncense, IconPin, IconTree, IconUsers } from "@/components/site/Icons";
+import { AncestorPortrait, TempleShow } from "@/components/scenes/TempleShow";
 import { CountUp } from "@/components/site/CountUp";
 import { ImageSlot } from "@/components/site/ImageSlot";
 import { Reveal } from "@/components/site/Reveal";
@@ -13,7 +14,7 @@ import { clanDisplayName } from "@/lib/clan";
 import { lunarDayMonth, type MemorialOut, solarParts, untilLabel } from "@/lib/lunar";
 import { categoryLabel, formatLongDate } from "@/lib/posts";
 import { getClan, getMe } from "@/lib/session";
-import { siteImage, siteImageHint } from "@/lib/siteImages";
+import { siteImage } from "@/lib/siteImages";
 
 export default async function HomePage() {
   const api = await serverApi();
@@ -36,7 +37,6 @@ export default async function HomePage() {
   const featured = posts[0];
   const grid = posts.length > 1 ? posts.slice(1, 5) : posts;
   const events = upcoming?.items ?? [];
-  const hint = (k: "hero" | "about") => (isAdmin ? siteImageHint(k) : null);
 
   return (
     <div className="flex flex-col">
@@ -104,33 +104,24 @@ export default async function HomePage() {
         )}
       </section>
 
-      {(heroImage || isAdmin) && (
-      <ImageSlot
-        src={heroImage}
-        alt={`Quê hương ${name}`}
-        label="Ảnh nhà thờ họ / quê hương"
-        hint={hint("hero")}
-        className="aspect-[16/9] rounded-[2rem] sm:aspect-[8/3]"
-      />
+      {/* Có ảnh hero thì dùng ảnh, không thì tranh vẽ nhà thờ họ tự chuyển cảnh. */}
+      {heroImage ? (
+        <ImageSlot src={heroImage} alt={`Quê hương ${name}`} className="aspect-[16/9] rounded-[2rem] sm:aspect-[8/3]" />
+      ) : (
+        <TempleShow className="aspect-[16/9] rounded-[2rem] sm:aspect-[8/3]" />
       )}
 
       {/* ---------- Về dòng họ ---------- */}
       <section className="grid gap-12 py-24 lg:grid-cols-2 lg:gap-16">
         <div>
           <h2 className="text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl">Về dòng họ</h2>
-          {aboutImage || isAdmin ? (
-            <ImageSlot
-              src={aboutImage}
-              alt="Ảnh giới thiệu dòng họ"
-              label="Ảnh giới thiệu (bàn thờ tổ, gia phả cổ, họp họ…)"
-              hint={hint("about")}
-              className="mt-8 aspect-[4/3] rounded-3xl border border-line"
-            />
-          ) : featured && tree?.root_id ? (
-            <div className="mt-8">
-              <ClanTreePreview tree={tree} />
-            </div>
-          ) : null}
+          <div className="mt-8">
+            {aboutImage ? (
+              <ImageSlot src={aboutImage} alt="Ảnh giới thiệu dòng họ" className="aspect-[4/3] rounded-3xl border border-line" />
+            ) : (
+              <AncestorPortrait className="aspect-[4/3] rounded-3xl" />
+            )}
+          </div>
           <div className="mt-8 flex items-start gap-6 border-t border-line pt-8">
             <p className="text-6xl font-extralight tracking-tight tabular-nums">{clan?.generation_count ? <CountUp value={clan.generation_count} /> : "—"}</p>
             <div>

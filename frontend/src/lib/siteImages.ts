@@ -7,7 +7,7 @@ import path from "node:path";
  * Ảnh trang trí do ban quản trị tự đặt vào frontend/public/images/.
  * - images/public/…: xem được cả khi chưa đăng nhập (logo, ảnh trang đăng nhập).
  * - images/…: chỉ khi đã đăng nhập (proxy chặn).
- * Chưa có file → trả null để hiện ô giữ chỗ.
+ * Chưa có file → trả null: trang chủ hiện tranh vẽ nhà thờ họ (components/scenes), trang đăng nhập hiện nét vẽ.
  */
 export const SITE_IMAGES = {
   logo: { dir: "images/public", name: "logo", label: "Logo dòng họ", size: "Vuông, từ 256×256, nền trong suốt (PNG/SVG)" },
@@ -26,9 +26,4 @@ export function siteImage(key: SiteImageKey): string | null {
     if (existsSync(path.join(process.cwd(), "public", rel))) return `/${rel}`;
   }
   return null;
-}
-
-export function siteImageHint(key: SiteImageKey): string {
-  const { dir, name, size } = SITE_IMAGES[key];
-  return `frontend/public/${dir}/${name}.jpg · ${size}`;
 }
