@@ -40,23 +40,26 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const place = (s: number, px: number, py: number, fy: number) =>
   `translate(${(((800 - px * s) / 1600) * 100).toFixed(4)}%, ${(((fy - py * s) / 600) * 100).toFixed(4)}%) scale(${s.toFixed(5)})`;
 
-export type Layer = "sky" | "house" | "near" | "porch" | "altar" | "left" | "right";
+export type Layer = "sky" | "house" | "glow" | "porch" | "altar" | "left" | "right";
 
 export function cameraFrames(): Record<Layer, Keyframe[]> {
-  const out: Record<Layer, Keyframe[]> = { sky: [], house: [], near: [], porch: [], altar: [], left: [], right: [] };
+  const out: Record<Layer, Keyframe[]> = { sky: [], house: [], glow: [], porch: [], altar: [], left: [], right: [] };
   const N = 176;
   for (let k = 0; k <= N; k++) {
     const t = (k / N) * (ONE_WAY / 1000);
     const z = Math.exp(zoomAt(t));
     const fy = DOOR_FRONT.y - (DOOR_FRONT.y - DOOR_NEAR.y) * clamp((z - 1) / (K - 1)) + 10 * clamp((z / K - 1) / 2);
     const shown = 1 - clamp((z / K - 0.84) / 0.13); // toàn cảnh nhường chỗ cho cảnh gần khi hai hình gần bằng nhau
-    const covered = z / K >= 0.84 ? 0 : 1; // nhà đã che kín khung: cất trời và trụ đi, để lúc nhường chỗ không bị bạc màu
+    // Cất trời khi nhà đã che kín khung, và phải xong hẳn TRƯỚC khi nhà bắt đầu mờ (0.84):
+    // hai việc chạm nhau thì trời sáng lọt qua, thấy như một vết chớp.
+    const sky = z / K >= 0.78 ? 0 : 1;
     const far = (s: number) => place(s, DOOR_FRONT.x, DOOR_FRONT.y, fy);
-    out.sky.push({ transform: far(z ** 0.35), opacity: covered });
+    out.sky.push({ transform: far(z ** 0.35), opacity: sky });
     out.house.push({ transform: far(z), opacity: shown });
-    out.near.push({ transform: far(z ** 1.12), opacity: covered });
-    out.porch.push({ transform: place(z / K, DOOR_NEAR.x, DOOR_NEAR.y, fy), opacity: z / K > 0.8 && z / K < 3.69 ? 1 : 0 });
-    out.altar.push({ transform: place(Math.exp(altarAt(t)), 800, 300, fy), opacity: z / K > 0.8 ? 1 : 0 });
+    // Cảnh cửa và bàn thờ bật sẵn từ lúc còn bị che kín, để trình duyệt vẽ xong trước khi lộ ra.
+    out.glow.push({ transform: far(z), opacity: 1 - clamp((z / K - 0.42) / 0.4) });
+    out.porch.push({ transform: place(z / K, DOOR_NEAR.x, DOOR_NEAR.y, fy), opacity: z / K > 0.5 && z / K < 3.95 ? 1 : 0 });
+    out.altar.push({ transform: place(Math.exp(altarAt(t)), 800, 300, fy), opacity: z / K > 0.6 ? 1 : 0 });
     const fold = { transform: `scaleX(${(1 - 0.87 * clamp(doorAt(t))).toFixed(4)})` };
     out.left.push(fold);
     out.right.push(fold);

@@ -27,7 +27,7 @@ const SCALLOP = (() => {
 
 const LINE = { fill: "none", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
 
-/* Sân nhà thờ họ nhìn chính diện, dựng lại từ ảnh chụp. Tách ba lớp để lớp gần trôi nhanh hơn lớp xa khi máy quay tiến tới. */
+/* Sân nhà thờ họ nhìn chính diện, dựng lại từ ảnh chụp. Trời tách riêng để trôi chậm hơn nhà khi máy quay tiến tới. */
 
 /** Lớp xa: trời, mây, luỹ tre. */
 export function FrontSky({ id }: { id: string }) {
@@ -70,17 +70,11 @@ export function FrontSky({ id }: { id: string }) {
   );
 }
 
-/** Lớp giữa: tường bao, sân gạch, nhà ba gian cửa bức bàn, đôi sư tử đá. */
+/** Lớp giữa: tường bao, sân gạch, nhà ba gian cửa bức bàn, đôi sư tử đá, hai trụ biểu, cây cảnh. */
 export function FrontHouse({ id }: { id: string }) {
   return (
     <svg viewBox="0 0 1600 600" {...LINE}>
       <TilePatterns id={id} />
-      <defs>
-        <radialGradient id={`${id}-warm`}>
-          <stop offset="0" stopColor="var(--sc-glow)" stopOpacity={0.75} />
-          <stop offset="1" stopColor="var(--sc-glow)" stopOpacity={0} />
-        </radialGradient>
-      </defs>
       <P f="wall" d={box(-4, 378, 330, 124) + box(1274, 378, 330, 124)} />
       <P f="stone2" d="M-4 362 H330 L320 382 H-4 Z M1604 362 H1270 L1280 382 H1604 Z" />
       <P s="stone2" w={1.6} d={box(40, 400, 250, 78) + box(1310, 400, 250, 78) + fret(56, 453, 6, 28) + fret(1326, 453, 6, 28)} />
@@ -108,7 +102,6 @@ export function FrontHouse({ id }: { id: string }) {
       <P s="wood2" w={0.7} d={all("carve")} />
       <P f="wood" d={COLS.map((c) => box(c - 9, 270, 18, 168)).join("")} />
       <P f="stone2" d={COLS.map((c) => `M${c - 14} 440 L${c - 10} 430 H${c + 10} L${c + 14} 440 Z `).join("")} />
-      <ellipse cx={800} cy={380} rx={330} ry={110} fill={`url(#${id}-warm)`} className="bd-night sc-breath" />
 
       {/* mái ngói */}
       <P f="wood2" d="M428 254 H1172 V276 H428 Z" />
@@ -135,19 +128,28 @@ export function FrontHouse({ id }: { id: string }) {
       <P f="stone2" d={box(596, 462, 44, 46) + box(960, 462, 44, 46)} />
       <Lion x={618} y={462} size={0.52} />
       <Lion x={982} y={462} size={0.52} flip />
-    </svg>
-  );
-}
 
-/** Lớp gần: hai trụ biểu có câu đối và hai chậu cây. */
-export function FrontNear() {
-  return (
-    <svg viewBox="0 0 1600 600" {...LINE}>
+      {/* hai chậu cây, hai trụ biểu có câu đối: cùng đứng trên sân với nhà nên nằm chung một lớp */}
       <Bonsai x={476} y={548} size={0.72} />
       <Bonsai x={1124} y={548} size={0.72} flip />
 
       <Pillar x={344} y={536} text="水流萬派溯從源" />
       <Pillar x={1256} y={536} text="木出千枝由有本" />
+    </svg>
+  );
+}
+
+/** Quầng đèn hắt ra sân ban đêm. Tách riêng để tắt dần thật chậm khi máy quay tới gần cửa. */
+export function FrontGlow({ id }: { id: string }) {
+  return (
+    <svg viewBox="0 0 1600 600" {...LINE}>
+      <defs>
+        <radialGradient id={`${id}-warm`}>
+          <stop offset="0" stopColor="var(--sc-glow)" stopOpacity={0.75} />
+          <stop offset="1" stopColor="var(--sc-glow)" stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      <ellipse cx={800} cy={380} rx={330} ry={110} fill={`url(#${id}-warm)`} className="bd-night sc-breath" />
     </svg>
   );
 }

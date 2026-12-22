@@ -37,7 +37,7 @@
   --sc-blue: #4a76a8;
   --sc-bark: #96683f;
   --sc-smoke: rgb(255 255 255 / 0.85);
-  background: var(--sc-sky2);
+  background: var(--sc-wood); /* lỡ có mảnh chưa kịp vẽ thì lẫn vào màu gỗ, không loé sáng */
 }
 .sc-stage {
   @variant dark {
