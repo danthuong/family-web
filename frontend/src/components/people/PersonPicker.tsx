@@ -41,13 +41,13 @@ export function PersonPicker({
     return (
       <div className="flex flex-col gap-1.5">
         <span className="font-medium">{label}</span>
-        <div className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2">
+        <div className="flex min-h-15 items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2">
           <Avatar url={value.avatar_url} name={value.is_placeholder ? "?" : value.full_name} gender={value.gender} size={36} />
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <p className="font-medium">{value.full_name}</p>
             <p className="text-sm text-ink-soft">{personHint(value)}</p>
           </div>
-          <button type="button" className="text-sm text-son hover:underline" onClick={() => onChange(null)}>
+          <button type="button" className="min-h-11 shrink-0 px-2 font-semibold text-son hover:underline" onClick={() => onChange(null)}>
             Đổi
           </button>
         </div>
@@ -66,7 +66,7 @@ export function PersonPicker({
         onChange={(e) => setQ(e.target.value)}
         placeholder={placeholder}
         autoComplete="off"
-        className="w-full rounded-xl border border-line bg-surface px-4 py-3 text-base focus:border-ink-soft focus:ring-4 focus:ring-bronze/20 focus:outline-none"
+        className="min-h-15 w-full rounded-xl border border-line bg-surface px-4 py-3 text-base focus:border-ink-soft focus:ring-4 focus:ring-bronze/20 focus:outline-none"
       />
       {q.trim().length >= 2 && results.length > 0 && (
         <ul className="absolute top-full z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-line bg-surface shadow-lg">

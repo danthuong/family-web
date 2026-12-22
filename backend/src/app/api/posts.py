@@ -10,12 +10,12 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 
-from app.api.deps import DB, Admin, client_ip
+from app.api.deps import DB, Admin, Member, client_ip
 from app.db.base import utcnow
 from app.models import Post
 from app.models.enums import PostCategory
 from app.schemas.post import PostIn, PostOut, PostPage
-from app.services import idempotency, posts
+from app.services import idempotency, interactions, posts
 from app.services import media as media_svc
 from app.services.audit import audit
 
@@ -50,6 +50,7 @@ async def _page(
     rows = (await db.execute(stmt.order_by(*order).limit(limit).offset(offset))).all()
     items = [posts.summary(p, a) for p, a, _ in rows]
     await posts.attach_covers(db, items, [p for p, _, _ in rows])
+    await interactions.attach_counts(db, items)
     return PostPage(items=items, total=total)
 
 
@@ -68,11 +69,11 @@ async def list_posts(
 
 
 @router.get("/{post_id}")
-async def get_post(post_id: uuid.UUID, db: DB) -> PostOut:
+async def get_post(post_id: uuid.UUID, auth: Member, db: DB) -> PostOut:
     row = await posts.get_post(db, post_id, include_drafts=False)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
-    return await posts.full(db, *row)
+    return await posts.full(db, *row, viewer_id=auth.user.id)
 
 
 # ---------- Admin ----------
@@ -89,11 +90,11 @@ async def admin_list_posts(
 
 
 @admin_router.get("/{post_id}")
-async def admin_get_post(post_id: uuid.UUID, db: DB) -> PostOut:
+async def admin_get_post(post_id: uuid.UUID, auth: Admin, db: DB) -> PostOut:
     row = await posts.get_post(db, post_id, include_drafts=True)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
-    return await posts.full(db, *row)
+    return await posts.full(db, *row, viewer_id=auth.user.id)
 
 
 async def _fill(db: DB, post: Post, body: PostIn) -> None:
@@ -146,7 +147,7 @@ async def _create_post(body: PostIn, request: Request, auth: Admin, db: DB) -> P
         ip=client_ip(request),
     )
     await db.commit()
-    return await admin_get_post(post.id, db)
+    return await admin_get_post(post.id, auth, db)
 
 
 @admin_router.put("/{post_id}")
@@ -174,7 +175,7 @@ async def update_post(
         ip=client_ip(request),
     )
     await db.commit()
-    return await admin_get_post(post.id, db)
+    return await admin_get_post(post.id, auth, db)
 
 
 @admin_router.delete("/{post_id}", status_code=status.HTTP_204_NO_CONTENT)

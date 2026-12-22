@@ -16,7 +16,7 @@ export default async function UnattachedPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-ink">Nhánh chờ nối</h1>
+        <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink">Nhánh chờ nối</h1>
         <p className="mt-2 text-ink-soft">
           Những người trong họ đã có hồ sơ nhưng chưa biết nối vào đâu trong cây. Nếu bạn biết cha mẹ hoặc ông bà của
           họ, mở hồ sơ rồi chọn “Nối với người đã có”

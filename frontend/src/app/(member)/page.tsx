@@ -12,22 +12,21 @@ import { serverApi } from "@/lib/api/server";
 import { clanDisplayName } from "@/lib/clan";
 import { lunarDayMonth, type MemorialOut, solarParts, untilLabel } from "@/lib/lunar";
 import { categoryLabel, formatLongDate } from "@/lib/posts";
-import { getMe } from "@/lib/session";
+import { getClan, getMe } from "@/lib/session";
 import { siteImage, siteImageHint } from "@/lib/siteImages";
 
 export default async function HomePage() {
   const api = await serverApi();
-  const [{ data: clan }, me, { data: latest }, { data: upcoming }, { data: today }, { data: memorials }] = await Promise.all([
-    api.GET("/api/clan"),
+  const [{ data: clan }, me, { data: latest }, { data: upcoming }, { data: today }, { data: memorials }, { data: preview }] = await Promise.all([
+    getClan(),
     getMe(),
     api.GET("/api/posts", { params: { query: { limit: 5 } } }),
     api.GET("/api/posts", { params: { query: { upcoming: true, limit: 4 } } }),
     api.GET("/api/calendar/today"),
     api.GET("/api/events/memorials", { params: { query: { days: 30, limit: 6 } } }),
+    api.GET("/api/tree", { params: { query: { depth: 1, direction: "down" } } }),
   ]);
-  const { data: tree } = clan?.founder_id
-    ? await api.GET("/api/tree", { params: { query: { depth: 1, direction: "down" } } })
-    : { data: undefined };
+  const tree = clan?.founder_id ? preview : undefined;
   const heroImage = siteImage("hero");
   const aboutImage = siteImage("about");
   const memorialsSoon = memorials?.items ?? [];
@@ -208,7 +207,7 @@ export default async function HomePage() {
           {grid.length > 0 ? (
             <div className="mt-12 grid gap-6 md:grid-cols-2">
               {grid.map((p, i) => (
-                <Reveal key={p.id} delay={(i % 2) * 90}>
+                <Reveal key={p.id} delay={(i % 2) * 90} className="h-full">
                   <NewsCard post={p} />
                 </Reveal>
               ))}
@@ -225,7 +224,7 @@ export default async function HomePage() {
       <section className="full-bleed bg-band py-24 text-on-band">
         <div className="mx-auto max-w-6xl px-5 text-center">
           <h2 className="text-4xl font-extrabold tracking-[-0.04em] sm:text-6xl">Dòng họ qua những con số</h2>
-          <p className="mx-auto mt-4 max-w-xl text-lg text-on-band-soft">
+          <p className="text-balance mx-auto mt-4 max-w-xl text-lg text-on-band-soft">
             Mỗi con số là công sức của con cháu cùng nhau ghi chép, bổ sung gia phả.
           </p>
           <Reveal className="mt-14 grid gap-10 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-on-band/15">

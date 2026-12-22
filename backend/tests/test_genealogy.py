@@ -98,6 +98,36 @@ async def test_build_tree(admin: AsyncClient) -> None:
     assert len(tree["unions"]) == 1
 
 
+async def test_book_has_details_but_hides_the_living(admin: AsyncClient) -> None:
+    ids = await seed(admin)
+    dead = {
+        "occupation": "Thầy đồ",
+        "taboo_name": "Phúc Tổ",
+        "burial_place": "Đồng Chùa",
+        "is_living": False,
+        "death_y": 1920,
+        "death_m": 3,
+        "death_d": 10,
+        "death_lunar": True,
+    }
+    living = {"birth_m": 5, "birth_d": 6, "occupation": "Thợ mộc"}
+    for key, changes in (("root", dead), ("son", living)):
+        payload = {"person_id": ids[key], "changes": changes}
+        res = await submit(admin, "person_update", payload, ack_all=True)
+        assert res.status_code == 201, res.text
+    book = (await admin.get("/api/tree/book")).json()
+    people = {p["id"]: p for p in book["persons"]}
+    assert set(people) == set(ids.values()) and len(book["unions"]) == 1
+    root, son = people[ids["root"]], people[ids["son"]]
+    assert root["taboo_name"] == "Phúc Tổ" and root["burial_place"] == "Đồng Chùa"
+    assert root["memorial_lunar"] == "10/3" and root["child_count"] == 2
+    # Người còn sống: chỉ tên và năm sinh.
+    assert son["birth_y"] == 1880 and son["birth_m"] is None and son["occupation"] is None
+
+    only_root = (await admin.get("/api/tree/book", params={"generations": 1})).json()
+    assert {p["id"] for p in only_root["persons"]} == {ids["root"], ids["wife"]}
+
+
 async def test_daughter_line_is_in_clan(admin: AsyncClient) -> None:
     ids = await seed(admin)
     husband = await add(

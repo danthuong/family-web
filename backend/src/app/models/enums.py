@@ -58,7 +58,8 @@ class EducationLevel(StrEnum):
 
 
 class MediaStatus(StrEnum):
-    QUARANTINE = "quarantine"
+    QUARANTINE = "quarantine"  # đã xin URL, chưa báo tải xong
+    PROCESSING = "processing"  # worker đang kiểm tra / mã hoá lại
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
@@ -82,6 +83,14 @@ class RequestStatus(StrEnum):
     REJECTED = "rejected"
     WITHDRAWN = "withdrawn"
     SUPERSEDED = "superseded"
+
+
+class ReactionKind(StrEnum):
+    LIKE = "like"
+    LOVE = "love"
+    RESPECT = "respect"
+    CONGRATS = "congrats"
+    SAD = "sad"
 
 
 class PostCategory(StrEnum):

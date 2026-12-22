@@ -63,7 +63,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
       ) : (
         [...groups.entries()].map(([key, g]) => (
           <section key={key}>
-            <h2 className="border-b border-line pb-3 text-2xl font-bold capitalize">{g.label}</h2>
+            <h2 className="border-b border-line pb-3 text-2xl font-bold first-letter:uppercase">{g.label}</h2>
             <ul className="divide-y divide-line">
               {g.items.map((m) => (
                 <MemorialRow key={`${m.person.id}-${m.date}`} m={m} />
@@ -102,13 +102,15 @@ function MemorialRow({ m }: { m: MemorialOut }) {
   const p = m.person;
   return (
     <li>
-      <Link href={`/people/${p.id}`} className="group grid grid-cols-[4.5rem_1fr] items-center gap-4 py-5 sm:grid-cols-[6rem_1fr_auto] sm:gap-6">
+      <Link href={`/people/${p.id}`} className="group grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 py-5 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:gap-6">
         <div className="rounded-2xl border border-line bg-surface py-2 text-center">
           <p className="text-3xl font-extrabold tabular-nums">{s.day}</p>
           <p className="text-xs text-ink-soft">tháng {s.month}</p>
         </div>
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={48} />
+          <span className="shrink-0 max-sm:hidden">
+            <Avatar url={p.avatar_url} name={p.full_name} gender={p.gender} size={48} />
+          </span>
           <div className="min-w-0">
             <p className="truncate text-xl font-bold group-hover:underline group-hover:underline-offset-4">{p.full_name}</p>
             <p className="text-ink-soft">
@@ -123,7 +125,7 @@ function MemorialRow({ m }: { m: MemorialOut }) {
           </div>
         </div>
         <span
-          className={`col-span-2 justify-self-start rounded-full px-3 py-1 text-sm font-semibold sm:col-span-1 sm:justify-self-end ${m.days_until <= 7 ? "bg-son text-on-son" : "bg-paper-dark"}`}
+          className={`col-start-2 justify-self-start rounded-full px-3 py-1 text-sm font-semibold sm:col-start-3 sm:justify-self-end ${m.days_until <= 7 ? "bg-son text-on-son" : "bg-paper-dark"}`}
         >
           {untilLabel(m.days_until)}
         </span>

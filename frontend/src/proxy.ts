@@ -21,6 +21,8 @@ function buildCsp(nonce: string, host: string): string {
     "connect-src 'self' https://*.r2.cloudflarestorage.com",
     // Cloudflare Turnstile (chống bot ở trang đăng nhập/đăng ký) chạy trong iframe.
     "frame-src https://challenges.cloudflare.com",
+    // Service worker nhận thông báo đẩy (public/sw.js); 'strict-dynamic' ở trên làm 'self' mất tác dụng.
+    "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -60,7 +62,8 @@ export const config = {
   matcher: [
     {
       // images/public: logo + ảnh trang đăng nhập, cần xem được trước khi đăng nhập.
-      source: "/((?!api|_next/static|_next/image|images/public|favicon.ico|robots.txt).*)",
+      // sw.js, manifest, icons: trình duyệt tự tải không kèm cookie; không chứa dữ liệu gì của dòng họ.
+      source: "/((?!api|_next/static|_next/image|images/public|icons/|sw.js|manifest.webmanifest|favicon.ico|robots.txt).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

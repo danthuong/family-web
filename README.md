@@ -21,13 +21,16 @@ uv sync
 uv run alembic upgrade head
 uv run python -m app.cli create-admin                     # tạo tài khoản admin đầu tiên
 uv run uvicorn app.main:app --app-dir src --reload --port 8000 --no-server-header
-uv run python -m app.worker                               # gửi email, dọn dẹp
+uv run python -m app.worker                               # gửi email, thông báo đẩy, xử lý ảnh (không chạy thì ảnh kẹt ở "Đang xử lý")
 
 # Frontend
 cd frontend
 npm install
 npm run dev                   # http://localhost:3000
 ```
+
+Thông báo đẩy: tạo khoá bằng `uv run python -m app.cli new-push-key`, dán vào `.env`, khởi động lại backend + worker,
+rồi vào **Tài khoản → Thông báo trên thiết bị** để bật. Chỉ chạy ở `http://localhost` hoặc `https://`.
 
 Tài liệu API (chỉ ở dev): http://localhost:3000/api/docs
 

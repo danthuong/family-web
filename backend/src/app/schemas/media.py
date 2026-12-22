@@ -67,6 +67,15 @@ class MediaOut(BaseModel):
     people: list[PersonRef] = []
 
 
+class UploadStatusOut(BaseModel):
+    """waiting: chưa nhận được file · processing: worker đang xử lý · failed: xem `error`."""
+
+    id: uuid.UUID
+    state: Literal["waiting", "processing", "ready", "failed"]
+    error: str | None = None
+    media: MediaOut | None = None
+
+
 class MediaPage(BaseModel):
     items: list[MediaOut]
     total: int

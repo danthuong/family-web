@@ -579,7 +579,7 @@ async def _placeholder_context(db: AsyncSession, p: Person) -> str:
     parts = []
     parents = [x for x, _ in await people.parents_of(db, p.id) if not x.is_placeholder]
     if parents:
-        parts.append("con " + " và ".join(people.title(x) for x in parents[:2]))
+        parts.append("con " + " và ".join(people.title(x.gender, x.full_name) for x in parents[:2]))
     kids = [x for x, _ in await people.children_of(db, p.id)]
     if kids:
         role = {"male": "cha", "female": "mẹ"}.get(p.gender.value, "cha/mẹ")

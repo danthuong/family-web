@@ -22,7 +22,7 @@ export default async function RequestPage({ params }: PageProps<"/requests/[id]"
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="tracking-tight text-3xl font-bold text-ink">Đề xuất</h1>
+        <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink">Đề xuất</h1>
         <RequestBadges r={r} />
       </div>
       <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">

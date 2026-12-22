@@ -19,13 +19,13 @@ export function RelationshipPickers({ a, b }: { a: PersonSummary | null; b: Pers
     router.push(`${pathname}?${q}`);
   };
   return (
-    <div className="grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
+    <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-end">
       <PersonPicker label="Người thứ nhất" value={a} onChange={(p) => go(p, b)} excludeIds={b ? [b.id] : []} />
       <button
         type="button"
         onClick={() => go(b, a)}
         disabled={!a || !b}
-        className="press rounded-full border border-line px-4 py-2.5 font-semibold hover:bg-paper-dark disabled:opacity-40"
+        className="press flex size-12 items-center justify-center justify-self-center rounded-full border border-line text-xl hover:bg-paper-dark disabled:opacity-40 max-sm:rotate-90 sm:mb-1.5"
         aria-label="Đổi chỗ hai người"
       >
         ⇄

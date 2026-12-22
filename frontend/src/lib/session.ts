@@ -17,6 +17,12 @@ export const getMe = cache(async (): Promise<Me | null> => {
   return data;
 });
 
+/** Thông tin dòng họ: layout và trang cùng cần → cũng chỉ gọi backend một lần cho mỗi request. */
+export const getClan = cache(async () => {
+  const api = await serverApi();
+  return api.GET("/api/clan");
+});
+
 /** Dùng trong layout của khu vực thành viên: chưa đăng nhập → /login, chưa được duyệt → /pending. */
 export async function requireMember(): Promise<Me> {
   const me = await getMe();

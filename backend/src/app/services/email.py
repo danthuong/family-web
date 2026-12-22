@@ -1,4 +1,5 @@
 from email.message import EmailMessage
+from email.utils import format_datetime, make_msgid, parseaddr
 from pathlib import Path
 from typing import Any
 
@@ -6,6 +7,7 @@ import aiosmtplib
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from app.core.config import get_settings
+from app.db.base import utcnow
 
 _TEMPLATES = Path(__file__).resolve().parent.parent / "templates" / "email"
 _env = Environment(
@@ -45,6 +47,10 @@ async def send(to: str, template: str, context: dict[str, Any]) -> None:
     msg["From"] = settings.email_from
     msg["To"] = to
     msg["Subject"] = subject
+    # Thiếu Date / Message-ID là một dấu hiệu thư rác với nhiều bộ lọc.
+    msg["Date"] = format_datetime(utcnow())
+    msg["Message-ID"] = make_msgid(domain=parseaddr(settings.email_from)[1].rpartition("@")[2])
+    msg["Auto-Submitted"] = "auto-generated"  # để hộp thư của người nhận không tự trả lời
     msg.set_content(body)
     await aiosmtplib.send(
         msg,

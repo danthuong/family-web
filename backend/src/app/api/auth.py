@@ -6,11 +6,11 @@ from sqlalchemy import select, update
 from app.api.deps import DB, Session, client_ip
 from app.core.config import get_settings
 from app.core.security import (
-    hash_password,
+    hash_password_async,
     hash_token,
     new_token,
     password_problem,
-    verify_password,
+    verify_password_async,
 )
 from app.db.base import utcnow
 from app.models import AuthToken, User
@@ -38,7 +38,7 @@ from app.services import rate_limit, totp, turnstile
 from app.services.audit import audit
 from app.services.jobs import enqueue_email
 from app.services.notify import on_email_verified
-from app.services.sessions import create_session, revoke_all
+from app.services.sessions import create_session, max_age, revoke_all
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -104,12 +104,12 @@ async def _consume_token(db: DB, raw: str, purpose: TokenPurpose) -> User:
     return user
 
 
-def _set_session_cookie(response: Response, raw: str) -> None:
+def _set_session_cookie(response: Response, raw: str, user: User) -> None:
     settings = get_settings()
     response.set_cookie(
         settings.session_cookie_name,
         raw,
-        max_age=settings.session_absolute_days * 86400,
+        max_age=int(max_age(user).total_seconds()),
         httponly=True,
         secure=settings.is_prod,
         samesite="lax",
@@ -126,7 +126,8 @@ async def register(body: RegisterIn, request: Request, db: DB) -> MessageOut:
     await turnstile.check(request, ip)
     _weak_password(password_problem(body.password, email=body.email, full_name=body.full_name))
 
-    password_hash = hash_password(body.password)  # luôn băm → thời gian phản hồi như nhau
+    # Luôn băm → thời gian phản hồi như nhau.
+    password_hash = await hash_password_async(body.password)
     existing = (await db.execute(select(User).where(User.email == body.email))).scalar_one_or_none()
     if existing is not None:
         enqueue_email(db, existing.email, "already_registered", full_name=existing.full_name)
@@ -207,17 +208,29 @@ async def login(
     await rate_limit.enforce(db, f"login:ip:{ip}", limit=20, window_seconds=15 * 60)
     await turnstile.check(request, ip)
 
-    user = (
-        await db.execute(select(User).where(User.email == body.email.lower()).with_for_update())
-    ).scalar_one_or_none()
-    now = utcnow()
+    # Bước 1: đọc hash rồi trả kết nối database, vì kiểm tra mật khẩu có thể phải xếp hàng.
+    found = (
+        await db.execute(
+            select(User.id, User.password_hash).where(User.email == body.email.lower())
+        )
+    ).one_or_none()
+    await db.commit()
+    checked_hash = found.password_hash if found else None
+    # Không có tài khoản thì vẫn kiểm tra với hash giả → thời gian phản hồi như nhau.
+    ok, new_hash = await verify_password_async(body.password, checked_hash)
 
-    if user is None or (user.locked_until is not None and user.locked_until > now):
-        verify_password(body.password, None)  # giữ thời gian phản hồi như nhau
+    # Bước 2: khoá dòng rồi mới xét kết quả. Nhiều lượt đoán song song vẫn được đếm lần lượt, và
+    # lượt đoán đúng tới sau khi tài khoản đã bị khoá cũng không vào được.
+    user = await db.get(User, found.id, with_for_update=True) if found else None
+    now = utcnow()
+    if (
+        user is None
+        or (user.locked_until is not None and user.locked_until > now)
+        or user.password_hash != checked_hash  # mật khẩu vừa được đổi trong lúc kiểm tra
+    ):
         await db.rollback()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=GENERIC_LOGIN_ERROR)
 
-    ok, new_hash = verify_password(body.password, user.password_hash)
     if not ok:
         user.failed_login_count += 1
         audit(db, action="auth.login_failed", entity="user", entity_id=user.id, ip=ip)
@@ -280,7 +293,7 @@ async def _finish_login(
         after={"via": via} if via != "password" else None,
     )
     await db.commit()
-    _set_session_cookie(response, raw)
+    _set_session_cookie(response, raw, user)
     return to_me(user)
 
 
@@ -398,11 +411,12 @@ async def forgot_password(body: EmailIn, request: Request, db: DB) -> MessageOut
 async def reset_password(body: ResetPasswordIn, request: Request, db: DB) -> MessageOut:
     ip = client_ip(request)
     await rate_limit.enforce(db, f"token:ip:{ip}", limit=20, window_seconds=HOUR)
+    password_hash = await hash_password_async(body.password)  # trước khi khoá token
     user = await _consume_token(db, body.token, TokenPurpose.RESET_PASSWORD)
     _weak_password(password_problem(body.password, email=user.email, full_name=user.full_name))
 
     now = utcnow()
-    user.password_hash = hash_password(body.password)
+    user.password_hash = password_hash
     user.password_changed_at = now
     user.failed_login_count = 0
     user.lock_count = 0
@@ -425,11 +439,11 @@ async def change_password(
 ) -> MessageOut:
     user = auth.user
     await rate_limit.enforce(db, f"change_pw:user:{user.id}", limit=5, window_seconds=HOUR)
-    ok, _ = verify_password(body.current_password, user.password_hash)
+    ok, _ = await verify_password_async(body.current_password, user.password_hash)
     if not ok:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Mật khẩu hiện tại không đúng.")
     _weak_password(password_problem(body.new_password, email=user.email, full_name=user.full_name))
-    user.password_hash = hash_password(body.new_password)
+    user.password_hash = await hash_password_async(body.new_password)
     user.password_changed_at = utcnow()
     await revoke_all(db, user.id, except_id=auth.session.id)
     enqueue_email(db, user.email, "password_changed", full_name=user.full_name)
@@ -451,7 +465,7 @@ async def change_password(
 async def _reauth(db: DB, user: User, password: str) -> None:
     """Thao tác bảo mật phải nhập lại mật khẩu (phòng trường hợp phiên bị lấy cắp)."""
     await rate_limit.enforce(db, f"reauth:user:{user.id}", limit=10, window_seconds=HOUR)
-    ok, _ = verify_password(password, user.password_hash)
+    ok, _ = await verify_password_async(password, user.password_hash)
     if not ok:
         await db.commit()  # giữ lượt đếm rate limit
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Mật khẩu không đúng.")
@@ -563,9 +577,10 @@ async def accept_invite(
 ) -> MeOut:
     ip = client_ip(request)
     await rate_limit.enforce(db, f"invite:ip:{ip}", limit=20, window_seconds=HOUR)
+    password_hash = await hash_password_async(body.password)  # trước khi khoá token
     user = await _consume_token(db, body.token, TokenPurpose.INVITE)
     _weak_password(password_problem(body.password, email=user.email, full_name=user.full_name))
-    user.password_hash = hash_password(body.password)
+    user.password_hash = password_hash
     user.password_changed_at = utcnow()
     user.email_verified_at = user.email_verified_at or utcnow()  # nhận được thư mời = sở hữu email
     audit(

@@ -10,7 +10,7 @@ from sqlalchemy import Select, String, cast, func, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app.api.deps import DB, Admin, client_ip
-from app.core.security import hash_password, new_token, verify_password
+from app.core.security import hash_password_async, new_token, verify_password_async
 from app.db.base import utcnow
 from app.models import AuditLog, AuthToken, Notification, Person, User
 from app.models.enums import TokenPurpose, UserRole, UserStatus
@@ -263,7 +263,7 @@ async def suspend(
 
 async def _reauth_admin(db: DB, auth: Admin, password: str) -> None:
     await rate_limit.enforce(db, f"reauth:user:{auth.user.id}", limit=10, window_seconds=3600)
-    ok, _ = verify_password(password, auth.user.password_hash)
+    ok, _ = await verify_password_async(password, auth.user.password_hash)
     if not ok:
         await db.commit()
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Mật khẩu của bạn không đúng.")
@@ -452,6 +452,8 @@ async def _send_invite(db: DB, user: User, inviter: User) -> None:
 async def invite(body: InviteIn, request: Request, auth: Admin, db: DB) -> AdminUserOut:
     """Mời một người trong họ: tài khoản được duyệt sẵn, họ chỉ cần đặt mật khẩu qua link email."""
     await rate_limit.enforce(db, f"invite:admin:{auth.user.id}", limit=50, window_seconds=86400)
+    # Mật khẩu ngẫu nhiên không ai biết → không đăng nhập được cho tới khi nhận lời mời.
+    password_hash = await hash_password_async(secrets.token_urlsafe(32))
     email = body.email.lower()
     if (await db.execute(select(User).where(User.email == email))).scalar_one_or_none():
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Email này đã có tài khoản.")
@@ -468,8 +470,7 @@ async def invite(body: InviteIn, request: Request, auth: Admin, db: DB) -> Admin
     user = User(
         email=email,
         full_name=body.full_name.strip(),
-        # Mật khẩu ngẫu nhiên không ai biết → không đăng nhập được cho tới khi nhận lời mời.
-        password_hash=hash_password(secrets.token_urlsafe(32)),
+        password_hash=password_hash,
         status=UserStatus.ACTIVE,
         approved_by=auth.user.id,
         approved_at=utcnow(),

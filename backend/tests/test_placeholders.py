@@ -217,6 +217,7 @@ async def test_unattached_branch(admin: AsyncClient) -> None:  # noqa: F811
     )
     await add(admin, "child_of", {"full_name": "Đào Văn Gần", "gender": "male"}, loose)
     branches = (await admin.get("/api/people/unattached")).json()
+    assert (await admin.get("/api/people/unattached/count")).json() == len(branches)
     assert [(b["person"]["id"], b["size"]) for b in branches] == [(loose, 2)]
 
     r = await rel(admin, f["ong"], loose)
@@ -231,6 +232,7 @@ async def test_unattached_branch(admin: AsyncClient) -> None:  # noqa: F811
     )
     assert res.status_code == 201, res.text
     assert (await admin.get("/api/people/unattached")).json() == []
+    assert (await admin.get("/api/people/unattached/count")).json() == 0
     assert (await admin.get(f"/api/people/{loose}")).json()["generation"] == 2
     assert (await rel(admin, f["ong"], loose))["a_to_b"].startswith("em trai")
 

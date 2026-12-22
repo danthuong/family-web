@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { IconBell, IconClose, IconMenu } from "@/components/site/Icons";
 import { LogoMark } from "@/components/site/LogoMark";
 import { ThemeSettings } from "@/components/site/ThemeSettings";
-import { api } from "@/lib/api/client";
+import { logout as signOut } from "@/lib/push";
 
 const LINKS = [
   { href: "/", label: "Trang chủ" },
@@ -78,7 +78,7 @@ export function SiteHeader({
   }, [menu]);
 
   async function logout() {
-    await api.POST("/api/auth/logout");
+    await signOut();
     router.replace("/login");
     router.refresh();
   }

@@ -22,6 +22,20 @@ def clean_line(s: str) -> str:
     return _SPACES.sub(" ", s).strip()
 
 
+# Ký tự đảo chiều chữ: có thể dùng để giả nội dung hiển thị.
+_BIDI = set("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+
+def clean_lines(s: str) -> str:
+    """Chữ nhiều dòng (bình luận): giữ xuống dòng và emoji ghép, bỏ ký tự điều khiển,
+    tối đa một dòng trống liền nhau."""
+    s = unicodedata.normalize("NFC", s).replace("\r\n", "\n").replace("\r", "\n")
+    s = "".join(
+        ch for ch in s if ch == "\n" or (unicodedata.category(ch) != "Cc" and ch not in _BIDI)
+    )
+    return re.sub(r"\s*\n\s*\n\s*", "\n\n", s).strip()
+
+
 def _cap(word: str) -> str:
     return word[:1].upper() + word[1:].lower() if word else word
 

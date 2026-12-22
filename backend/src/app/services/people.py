@@ -3,9 +3,9 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import ARRAY, Uuid, bindparam, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, load_only
 
 from app.models import (
     ChangeRequest,
@@ -17,7 +17,7 @@ from app.models import (
     Union,
     User,
 )
-from app.models.enums import RequestStatus
+from app.models.enums import Gender, RequestStatus
 from app.schemas.person import (
     EDITABLE_FIELDS,
     ChildOut,
@@ -29,6 +29,10 @@ from app.schemas.person import (
     RelativesOut,
     SpouseOut,
 )
+
+# Dựng alias tốn vài ms (bảng nhiều cột) → tạo sẵn một lần.
+Parent = aliased(Person)
+Partner = aliased(Person)
 
 MAX_DEPTH = 300  # chặn vòng lặp vô hạn nếu dữ liệu hỏng
 
@@ -59,6 +63,38 @@ _ANCESTORS = text(
 )
 
 
+_DESCENDANT_COUNTS = text(
+    """
+    WITH RECURSIVE sub(root, id) AS (
+        SELECT r, r FROM unnest(:roots) AS r
+        UNION
+        SELECT sub.root, pc.child_id
+        FROM parent_child pc JOIN sub ON pc.parent_id = sub.id
+    )
+    SELECT root, count(*) AS size FROM sub GROUP BY root
+    """
+).bindparams(bindparam("roots", type_=ARRAY(Uuid)))
+
+# Chỉ tải các cột mà `summary` + `attach_avatars` + `attach_context` cần (hồ sơ có nhiều cột dài).
+SUMMARY_ONLY = load_only(
+    Person.full_name,
+    Person.name_normalized,
+    Person.nickname,
+    Person.gender,
+    Person.birth_y,
+    Person.birth_m,
+    Person.birth_d,
+    Person.death_y,
+    Person.is_living,
+    Person.generation,
+    Person.in_clan,
+    Person.is_placeholder,
+    Person.birth_order,
+    Person.avatar_media_id,
+    raiseload=True,
+)
+
+
 def alive(stmt):  # type: ignore[no-untyped-def]
     return stmt.where(Person.deleted_at.is_(None))
 
@@ -76,6 +112,14 @@ async def descendants(db: AsyncSession, person_id: uuid.UUID) -> dict[uuid.UUID,
     """{id: khoảng cách} của mọi hậu duệ, gồm cả chính người đó (khoảng cách 0)."""
     rows = await db.execute(_DESCENDANTS, {"root": str(person_id), "max_depth": MAX_DEPTH})
     return {r.id: r.depth for r in rows}
+
+
+async def descendant_counts(db: AsyncSession, person_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Số người trong nhánh của từng người (tính cả chính họ), chỉ một truy vấn."""
+    if not person_ids:
+        return {}
+    rows = await db.execute(_DESCENDANT_COUNTS, {"roots": person_ids})
+    return {r.root: r.size for r in rows}
 
 
 async def ancestors(db: AsyncSession, person_id: uuid.UUID) -> dict[uuid.UUID, int]:
@@ -171,8 +215,8 @@ def summary(p: Person) -> PersonSummary:
     )
 
 
-def title(p: Person) -> str:
-    return {"male": "ông ", "female": "bà "}.get(p.gender.value, "") + p.full_name
+def title(gender: Gender, full_name: str) -> str:
+    return {"male": "ông ", "female": "bà "}.get(gender.value, "") + full_name
 
 
 async def attach_context(
@@ -182,29 +226,27 @@ async def attach_context(
     if not items:
         return
     ids = [p.id for p in persons]
-    Parent = aliased(Person)
-    parents: dict[uuid.UUID, list[Person]] = {}
+    parents: dict[uuid.UUID, list[str]] = {}
     rows = await db.execute(
-        select(ParentChild.child_id, Parent)
+        select(ParentChild.child_id, Parent.gender, Parent.full_name)
         .join(Parent, Parent.id == ParentChild.parent_id)
         .where(ParentChild.child_id.in_(ids), Parent.deleted_at.is_(None))
         .order_by(Parent.gender)  # enum: male trước female → cha trước mẹ
     )
-    for child_id, parent in rows.all():
-        parents.setdefault(child_id, []).append(parent)
-    Partner = aliased(Person)
-    spouses: dict[uuid.UUID, list[Person]] = {}
+    for child_id, gender, name in rows.all():
+        parents.setdefault(child_id, []).append(title(gender, name))
+    spouses: dict[uuid.UUID, list[str]] = {}
     for col_self, col_other in (
         (Union.partner_a_id, Union.partner_b_id),
         (Union.partner_b_id, Union.partner_a_id),
     ):
         rows = await db.execute(
-            select(col_self, Partner)
+            select(col_self, Partner.gender, Partner.full_name)
             .join(Partner, Partner.id == col_other)
             .where(col_self.in_(ids), Partner.deleted_at.is_(None))
         )
-        for self_id, partner in rows.all():
-            spouses.setdefault(self_id, []).append(partner)
+        for self_id, gender, name in rows.all():
+            spouses.setdefault(self_id, []).append(title(gender, name))
     norms = {p.name_normalized for p in persons}
     counts = dict(
         (
@@ -222,10 +264,10 @@ async def attach_context(
     for item, p in zip(items, persons, strict=True):
         item.namesake_count = max(counts.get(p.name_normalized, 1) - 1, 0)
         if parents.get(p.id):
-            item.context = "Con " + " và ".join(title(x) for x in parents[p.id][:2])
+            item.context = "Con " + " và ".join(parents[p.id][:2])
         elif spouses.get(p.id):
             role = {"male": "Chồng", "female": "Vợ"}.get(p.gender.value, "Vợ/chồng")
-            item.context = f"{role} " + ", ".join(title(x) for x in spouses[p.id][:2])
+            item.context = f"{role} " + ", ".join(spouses[p.id][:2])
 
 
 async def load_lists(db: AsyncSession, person_id: uuid.UUID) -> tuple[list, list]:
@@ -257,6 +299,53 @@ async def load_lists(db: AsyncSession, person_id: uuid.UUID) -> tuple[list, list
         ],
         [DescriptionOut(label=d.label, content=d.content) for d in desc],
     )
+
+
+_BOOK_FIELDS = (
+    "taboo_name",
+    "alt_names",
+    "birth_lunar",
+    "birth_approx",
+    "death_m",
+    "death_d",
+    "death_lunar",
+    "death_approx",
+    "birth_place",
+    "hometown",
+    "burial_place",
+    "occupation",
+    "bio_md",
+)
+
+
+async def book_details(db: AsyncSession, persons: list[Person]) -> dict[uuid.UUID, dict[str, Any]]:
+    """Chi tiết của nhiều hồ sơ cho cuốn gia phả in ra (hai truy vấn, dù bao nhiêu người)."""
+    from app.services.events import memorial_of
+
+    out: dict[uuid.UUID, dict[str, Any]] = {}
+    for p in persons:
+        m = memorial_of(p)
+        out[p.id] = {f: getattr(p, f) for f in _BOOK_FIELDS} | {
+            "memorial_lunar": f"{m.day}/{m.month}" if m else None,
+            "education": [],
+            "descriptions": [],
+        }
+    edu = select(PersonEducation).where(PersonEducation.person_id.in_(out))
+    for e in (await db.execute(edu.order_by(PersonEducation.sort_order))).scalars():
+        out[e.person_id]["education"].append(
+            EducationOut(
+                level=e.level,
+                school=e.school,
+                major=e.major,
+                from_y=e.from_y,
+                to_y=e.to_y,
+                note=e.note,
+            )
+        )
+    desc = select(PersonDescription).where(PersonDescription.person_id.in_(out))
+    for d in (await db.execute(desc.order_by(PersonDescription.sort_order))).scalars():
+        out[d.person_id]["descriptions"].append(DescriptionOut(label=d.label, content=d.content))
+    return out
 
 
 async def snapshot(db: AsyncSession, p: Person) -> dict[str, Any]:

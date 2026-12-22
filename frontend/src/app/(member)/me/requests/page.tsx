@@ -10,7 +10,7 @@ export default async function MyRequestsPage() {
   const items = data?.items ?? [];
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="tracking-tight text-3xl font-bold text-ink">Đề xuất của tôi</h1>
+      <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink">Đề xuất của tôi</h1>
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line p-8 text-center text-ink-soft">
           Bạn chưa gửi đề xuất nào. Mở hồ sơ một người trong{" "}

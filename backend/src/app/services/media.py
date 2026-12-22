@@ -2,7 +2,8 @@
 
 Vòng đời một file:
     QUARANTINE (vừa xin URL, file thô ở q/<id>)
-      └─ finalize: mã hoá lại ảnh (bỏ EXIF/GPS, loại file nguỵ trang) → PENDING (m/<id>/...)
+      └─ finalize → PROCESSING: worker mã hoá lại ảnh (bỏ EXIF/GPS, loại file nguỵ trang)
+           └─ PENDING (m/<id>/...), hoặc REJECTED kèm lý do nếu file không hợp lệ
            └─ được duyệt (đề xuất media_upload / post_create, hoặc admin gắn trực tiếp) → APPROVED
            └─ đề xuất bị từ chối / rút lại → REJECTED → worker xoá file
 File PENDING chỉ người tải lên và admin xem được; APPROVED thì mọi thành viên.
@@ -20,6 +21,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.models import Media, MediaPerson, Person, PostMedia, User
 from app.models.enums import MediaStatus, UserRole
 from app.schemas.media import MediaOut, PersonRef
@@ -37,6 +39,8 @@ Image.MAX_IMAGE_PIXELS = 50_000_000
 PDF_DANGER = (b"/JavaScript", b"/JS", b"/Launch", b"/EmbeddedFile", b"/OpenAction", b"/AA")
 
 NOT_FOUND = "Không tìm thấy ảnh hoặc tài liệu."
+BAD_FILE = "File không hợp lệ."
+TOO_LARGE = "File quá lớn (tối đa 15MB)."
 
 
 class InvalidFile(Exception):
@@ -52,10 +56,16 @@ class Processed:
     thumb_bytes: bytes | None
     width: int | None
     height: int | None
+    content_hash: str  # băm file gốc
 
 
-def full_key(media_id: uuid.UUID, mime: str) -> str:
-    return f"m/{media_id}/doc.pdf" if mime == PDF_TYPE else f"m/{media_id}/full.webp"
+def raw_key(media_id: uuid.UUID) -> str:
+    """File thô người dùng gửi, ở khu cách ly."""
+    return f"q/{media_id}"
+
+
+def max_upload_bytes() -> int:
+    return get_settings().media_max_upload_bytes
 
 
 def process(media_id: uuid.UUID, declared_type: str, data: bytes) -> Processed:
@@ -75,14 +85,17 @@ def _process_image(media_id: uuid.UUID, data: bytes) -> Processed:
             probe.verify()  # phát hiện file hỏng/cắt cụt
         with Image.open(io.BytesIO(data)) as img:
             img.seek(0)  # ảnh động: chỉ lấy khung đầu
-            img = ImageOps.exif_transpose(img)  # xoay đúng chiều trước khi bỏ EXIF
+            # JPEG: giải nén thẳng ở kích thước nhỏ hơn (vẫn ≥ FULL_PX) → tốn ít RAM hơn nhiều lần.
+            img.draft("RGB", (FULL_PX, FULL_PX))
             has_alpha = img.mode in ("RGBA", "LA") or (
                 img.mode == "P" and "transparency" in img.info
             )
-            img = img.convert("RGBA" if has_alpha else "RGB")
-            full = img.copy()
+            mode = "RGBA" if has_alpha else "RGB"
+            # Thu nhỏ trước rồi mới xoay, để không giữ nhiều bản ảnh cỡ gốc trong RAM.
+            full: Image.Image = img if img.mode == mode else img.convert(mode)
             full.thumbnail((FULL_PX, FULL_PX), Image.Resampling.LANCZOS)
-            thumb = img.copy()
+            full = ImageOps.exif_transpose(full)  # xoay đúng chiều trước khi bỏ EXIF
+            thumb = full.copy()
             thumb.thumbnail((THUMB_PX, THUMB_PX), Image.Resampling.LANCZOS)
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError) as exc:
         raise InvalidFile("File không phải ảnh hợp lệ.") from exc
@@ -101,6 +114,7 @@ def _process_image(media_id: uuid.UUID, data: bytes) -> Processed:
         thumb_bytes=webp(thumb, 76),
         width=full.width,
         height=full.height,
+        content_hash=content_hash(data),
     )
 
 
@@ -117,6 +131,7 @@ def _process_pdf(media_id: uuid.UUID, data: bytes) -> Processed:
         thumb_bytes=None,
         width=None,
         height=None,
+        content_hash=content_hash(data),
     )
 
 
@@ -296,7 +311,7 @@ async def discard(db: AsyncSession, ids: Iterable[uuid.UUID]) -> None:
     """Đề xuất bị từ chối/rút: file chưa từng được duyệt → REJECTED (worker sẽ xoá)."""
     found = await load_many(db, ids)
     for m in found.values():
-        if m.status in (MediaStatus.PENDING, MediaStatus.QUARANTINE):
+        if m.status in (MediaStatus.PENDING, MediaStatus.PROCESSING, MediaStatus.QUARANTINE):
             m.status = MediaStatus.REJECTED
 
 

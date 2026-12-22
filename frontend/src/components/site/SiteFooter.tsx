@@ -17,7 +17,7 @@ export function SiteFooter({ clan, clanName }: { clan: Clan | null | undefined; 
     <footer className="mt-24 bg-band text-on-band">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-3 md:gap-0 md:divide-x md:divide-on-band/15">
         <div className="md:pr-10">
-          <p className="text-4xl font-extrabold tracking-tight sm:text-5xl">Cùng góp gia phả</p>
+          <p className="text-3xl font-extrabold tracking-tight text-balance lg:text-4xl">Cùng góp gia phả</p>
           <p className="mt-3 text-on-band-soft">
             Biết thông tin về ông bà, cha mẹ, anh chị em? Hãy gửi để ban quản trị bổ sung vào gia phả.
           </p>

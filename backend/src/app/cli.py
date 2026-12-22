@@ -2,6 +2,7 @@
 
 uv run python -m app.cli create-admin
 uv run python -m app.cli reset-2fa --email ai@example.com   # khi mất điện thoại
+uv run python -m app.cli new-push-key                       # tạo khoá cho thông báo đẩy
 uv run python -m app.cli normalize-data [--apply]           # chuẩn hoá tên, SĐT, địa danh đã nhập
 """
 
@@ -17,7 +18,7 @@ from app.db.base import utcnow
 from app.db.session import SessionLocal
 from app.models import User
 from app.models.enums import UserRole, UserStatus
-from app.services import normalize_data, totp
+from app.services import normalize_data, push, totp
 from app.services.audit import audit
 from app.services.sessions import revoke_all
 
@@ -96,7 +97,12 @@ def main() -> None:
     r.add_argument("--email", required=True)
     n = sub.add_parser("normalize-data", help="Chuẩn hoá tên, số điện thoại, địa danh đã nhập")
     n.add_argument("--apply", action="store_true", help="Áp dụng (mặc định chỉ xem trước)")
+    sub.add_parser("new-push-key", help="Tạo khoá cho thông báo đẩy (in ra màn hình)")
     args = parser.parse_args()
+
+    if args.command == "new-push-key":
+        print(f"VAPID_PRIVATE_KEY={push.new_private_key()}")
+        return
 
     if args.command == "normalize-data":
         asyncio.run(normalize(args.apply))

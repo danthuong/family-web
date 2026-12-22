@@ -11,6 +11,7 @@ from app.api import (
     clan,
     dev_media,
     events,
+    interactions,
     media,
     notifications,
     people,
@@ -79,6 +80,7 @@ def create_app() -> FastAPI:
     member.include_router(people.router)
     member.include_router(relationship.router)
     member.include_router(posts.router)
+    member.include_router(interactions.router)
     member.include_router(requests.router)
     admin = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
     admin.include_router(admin_users.router)

@@ -246,8 +246,9 @@ Admin mở đề xuất ─► chạy lại kiểm tra trên dữ liệu MỚI N
 ```
 Trình duyệt thu nhỏ ảnh (≤2048px) ─► xin presigned PUT (ký kèm Content-Type + Content-Length, ≤15MB, hết hạn 5 phút)
   ─► upload thẳng vào R2: quarantine/<uuid>
-  ─► tạo change_request(media_upload) ─► worker: kiểm tra magic bytes, ENCODE LẠI ảnh bằng Pillow
-     (xoá EXIF/GPS, loại file ngụy trang), tạo thumbnail ─► pending/<uuid>.webp
+  ─► báo đã gửi xong (finalize) ─► job process_media ─► worker: kiểm tra magic bytes, ENCODE LẠI ảnh bằng
+     Pillow (xoá EXIF/GPS, loại file ngụy trang), tạo thumbnail; trình duyệt hỏi tiến độ tới khi xong
+  ─► tạo change_request(media_upload)
 Admin duyệt ─► chuyển sang media/<uuid>.webp
 Từ chối, hoặc quá 30 ngày chưa duyệt ─► job xoá
 ```

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { ChangePasswordForm } from "@/components/auth/ChangePasswordForm";
 import { TwoFactor } from "@/components/auth/TwoFactor";
+import { PushSettings } from "@/components/notifications/PushSettings";
 import { WhoAmI } from "@/components/people/WhoAmI";
 import { Card } from "@/components/ui/Card";
 import { requireMember } from "@/lib/session";
@@ -43,6 +44,11 @@ export default async function AccountPage() {
           </Card>
         </div>
       )}
+      <div id="thong-bao">
+        <Card title="Thông báo trên thiết bị">
+          <PushSettings />
+        </Card>
+      </div>
       <div id="2fa">
         <Card title="Xác thực 2 lớp">
           <TwoFactor enabled={me.totp_enabled} isAdmin={me.role === "admin"} />

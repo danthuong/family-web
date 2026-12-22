@@ -5,7 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from app.core.normalize import PlaceText
-from app.models.enums import PostCategory
+from app.models.enums import PostCategory, ReactionKind
 from app.schemas.auth import StrictModel
 from app.schemas.media import MediaOut
 
@@ -34,7 +34,7 @@ class PostIn(PostCreatePayload):
 
     pinned: bool = False
     publish: bool = True  # false = lưu nháp
-    notify: bool = True  # lần đầu đăng: báo cho mọi thành viên
+    notify: bool = True  # lần đầu đăng: báo ở chuông + thông báo đẩy
 
 
 class PostSummary(BaseModel):
@@ -49,6 +49,14 @@ class PostSummary(BaseModel):
     author_name: str | None
     cover_url: str | None = None
     cover_thumb_url: str | None = None
+    reaction_count: int = 0
+    comment_count: int = 0
+
+
+class ReactionsOut(BaseModel):
+    counts: dict[ReactionKind, int]
+    mine: ReactionKind | None
+    allowed: list[ReactionKind]  # tin buồn không có "chúc mừng"
 
 
 class PostOut(PostSummary):
@@ -58,6 +66,7 @@ class PostOut(PostSummary):
     media: list[MediaOut] = []
     approved_by_name: str | None
     updated_at: datetime
+    reactions: ReactionsOut
 
 
 class PostPage(BaseModel):

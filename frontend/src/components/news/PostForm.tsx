@@ -187,7 +187,7 @@ export function PostForm({
           {firstPublish && (
             <label className="flex items-center gap-3">
               <input type="checkbox" className="size-5 accent-son" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-              Gửi thông báo cho mọi thành viên khi đăng
+              Báo cho mọi thành viên khi đăng (chuông trong web và các máy đã bật thông báo)
             </label>
           )}
         </div>

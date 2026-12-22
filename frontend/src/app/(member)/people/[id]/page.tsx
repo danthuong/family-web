@@ -75,6 +75,14 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
     ...rel.children.map((x) => x.person.id),
   ];
   const spouseName = Object.fromEntries(rel.spouses.map((s) => [s.person.id, s.person.full_name]));
+  const photoHref = `/media/new?person=${p.id}`;
+  // Các mục chưa có gì gom vào một thẻ: vẫn thấy để bổ sung, nhưng không thành dãy ô trống.
+  const empty = [
+    p.education.length === 0 && { title: "Học vấn", hint: "Trường, bậc học, chuyên ngành", href: editHref("hoc-van") },
+    p.descriptions.length === 0 && { title: "Mô tả", hint: "Công tác, thành tích, chức vụ", href: editHref("mo-ta") },
+    !p.bio_md && { title: "Tiểu sử", hint: "Câu chuyện, kỷ niệm về người này", href: editHref("tieu-su") },
+    !album?.items.length && { title: "Ảnh & tư liệu", hint: "Ảnh chân dung, giấy tờ cũ", href: photoHref },
+  ].filter((e) => e !== false);
   const verb = isAdmin ? "Thêm" : "Đề xuất thêm";
 
   return (
@@ -130,20 +138,20 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
             </div>
           )}
           <div className="mt-6 flex flex-wrap gap-2">
-            <Link href={`/people/${p.id}/edit`} className="press rounded-full bg-son px-5 py-2.5 font-semibold text-on-son transition-colors hover:bg-son-dark">
+            <Link href={`/people/${p.id}/edit`} className="press rounded-full bg-son px-4 py-2.5 font-semibold text-on-son transition-colors sm:px-5 hover:bg-son-dark">
               {p.is_placeholder ? "Bổ sung thông tin" : isAdmin ? "Sửa thông tin" : "Đề xuất sửa"}
             </Link>
             {!me.person_id && !p.linked_user_name && !p.is_placeholder && <ClaimProfile person={p} isAdmin={isAdmin} />}
-            <Link href={`/tree?root=${p.id}`} className="press rounded-full border border-line px-5 py-2.5 font-semibold transition-colors hover:bg-paper-dark">
+            <Link href={`/tree?root=${p.id}`} className="press rounded-full border border-line px-4 py-2.5 font-semibold transition-colors sm:px-5 hover:bg-paper-dark">
               Xem trên cây
             </Link>
             {me.person_id && me.person_id !== p.id && (
-              <Link href={`/relationship?a=${me.person_id}&b=${p.id}`} className="press rounded-full border border-line px-5 py-2.5 font-semibold transition-colors hover:bg-paper-dark">
+              <Link href={`/relationship?a=${me.person_id}&b=${p.id}`} className="press rounded-full border border-line px-4 py-2.5 font-semibold transition-colors sm:px-5 hover:bg-paper-dark">
                 Quan hệ với tôi
               </Link>
             )}
-            <Link href={`/tree/print?root=${p.id}`} className="press rounded-full border border-line px-5 py-2.5 font-semibold transition-colors hover:bg-paper-dark">
-              In phả ký nhánh này
+            <Link href={`/tree/print?root=${p.id}`} className="press rounded-full border border-line px-4 py-2.5 font-semibold transition-colors sm:px-5 hover:bg-paper-dark">
+              In gia phả nhánh này
             </Link>
           </div>
         </div>
@@ -172,10 +180,8 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
             )}
           </Section>
 
-          <Section title="Học vấn" action={p.education.length ? { href: editHref("hoc-van"), label: editLabel } : undefined}>
-            {p.education.length === 0 ? (
-              <Empty href={editHref("hoc-van")} verb={isAdmin ? "Thêm" : "Đề xuất thêm"} what="học vấn" />
-            ) : (
+          {p.education.length > 0 && (
+            <Section title="Học vấn" action={{ href: editHref("hoc-van"), label: editLabel }}>
               <ul className="flex flex-col gap-3">
                 {p.education.map((e, i) => (
                   <li key={i} className="border-l-2 border-bronze pl-3">
@@ -189,13 +195,11 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
                   </li>
                 ))}
               </ul>
-            )}
-          </Section>
+            </Section>
+          )}
 
-          <Section title="Mô tả" action={p.descriptions.length ? { href: editHref("mo-ta"), label: editLabel } : undefined}>
-            {p.descriptions.length === 0 ? (
-              <Empty href={editHref("mo-ta")} verb={isAdmin ? "Thêm" : "Đề xuất thêm"} what="dòng mô tả (công tác, thành tích…)" />
-            ) : (
+          {p.descriptions.length > 0 && (
+            <Section title="Mô tả" action={{ href: editHref("mo-ta"), label: editLabel }}>
               <ul className="flex flex-col gap-2">
                 {p.descriptions.map((d, i) => (
                   <li key={i}>
@@ -204,34 +208,49 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
                   </li>
                 ))}
               </ul>
-            )}
-          </Section>
+            </Section>
+          )}
 
-          <Section title="Tiểu sử" action={p.bio_md ? { href: editHref("tieu-su"), label: editLabel } : undefined}>
-            {p.bio_md ? (
+          {p.bio_md && (
+            <Section title="Tiểu sử" action={{ href: editHref("tieu-su"), label: editLabel }}>
               <div className="prose-giapha">
                 <ReactMarkdown skipHtml>{p.bio_md}</ReactMarkdown>
               </div>
-            ) : (
-              <Empty href={editHref("tieu-su")} verb={isAdmin ? "Viết" : "Đề xuất"} what="tiểu sử, kỷ niệm về người này" />
-            )}
-          </Section>
+            </Section>
+          )}
 
-          <Section title={`Ảnh & tư liệu${album?.total ? ` (${album.total})` : ""}`}>
-            {album && album.items.length > 0 ? (
+          {album && album.items.length > 0 && (
+            <Section title={`Ảnh & tư liệu (${album.total})`}>
               <MediaGallery items={album.items} />
-            ) : (
-              <p className="text-ink-soft">Chưa có ảnh nào của {p.full_name}.</p>
-            )}
-            <div className="flex flex-wrap gap-x-5 gap-y-2">
-              <AddLink href={`/media/new?person=${p.id}`}>{isAdmin ? "Thêm ảnh" : "Gửi ảnh"}</AddLink>
-              {album && album.total > album.items.length && (
-                <Link href={`/media?person=${p.id}`} className="text-sm font-semibold text-son hover:underline">
-                  Xem tất cả {album.total} ảnh →
-                </Link>
-              )}
-            </div>
-          </Section>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <AddLink href={photoHref}>{isAdmin ? "Thêm ảnh" : "Gửi ảnh"}</AddLink>
+                {album.total > album.items.length && (
+                  <Link href={`/media?person=${p.id}`} className="text-sm font-semibold text-son hover:underline">
+                    Xem tất cả {album.total} ảnh →
+                  </Link>
+                )}
+              </div>
+            </Section>
+          )}
+
+          {empty.length > 0 && (
+            <Section title="Còn thiếu">
+              <p className="text-ink-soft">Bạn biết gì về {p.full_name}? Mỗi chút thông tin đều quý.</p>
+              <ul className="divide-y divide-line">
+                {empty.map((e) => (
+                  <li key={e.title}>
+                    <Link href={e.href} className="group flex items-center justify-between gap-4 py-3.5">
+                      <span>
+                        <span className="block font-semibold group-hover:underline group-hover:underline-offset-4">{e.title}</span>
+                        <span className="block text-sm text-ink-soft">{e.hint}</span>
+                      </span>
+                      <span className="shrink-0 font-semibold text-son">+ {isAdmin ? "Thêm" : "Đề xuất"}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
         </div>
 
         <div className="flex flex-col gap-6">
@@ -324,26 +343,14 @@ function Section({
   );
 }
 
-/** Mục chưa có thông tin: nói rõ là chưa có và mời bổ sung. */
-function Empty({ href, verb, what }: { href: string; verb: string; what: string }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-ink-soft">Chưa có thông tin.</p>
-      <AddLink href={href}>
-        {verb} {what}
-      </AddLink>
-    </div>
-  );
-}
-
 function Rel({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-2 [&>a]:min-w-0 [&>a]:flex-[1_1_14rem]">{children}</div>;
 }
 
 function AddLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="press rounded-xl border border-dashed border-line px-4 py-2.5 text-center font-medium text-son transition-colors hover:border-son hover:bg-paper">
-      + {children}
+    <Link href={href} className="press rounded-xl border border-dashed border-line px-4 py-2.5 text-center font-medium text-ink transition-colors hover:border-son hover:text-son">
+      <span className="text-son">+</span> {children}
     </Link>
   );
 }

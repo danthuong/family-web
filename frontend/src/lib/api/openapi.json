@@ -814,6 +814,7 @@
           "media"
         ],
         "summary": "Finalize Upload",
+        "description": "Trình duyệt báo đã gửi xong file → giao cho worker. Gọi lại nhiều lần cũng chỉ một job.",
         "operationId": "finalize_upload_api_media__media_id__finalize_post",
         "parameters": [
           {
@@ -833,7 +834,51 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MediaOut"
+                  "$ref": "#/components/schemas/UploadStatusOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/{media_id}/upload": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Upload Status",
+        "description": "Trình duyệt hỏi định kỳ trong lúc chờ worker xử lý.",
+        "operationId": "upload_status_api_media__media_id__upload_get",
+        "parameters": [
+          {
+            "name": "media_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Media Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStatusOut"
                 }
               }
             }
@@ -1056,6 +1101,136 @@
         }
       }
     },
+    "/api/notifications/push": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Push Config",
+        "operationId": "push_config_api_notifications_push_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushConfigOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/push/subscribe": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Push Subscribe",
+        "description": "Bật thông báo trên thiết bị này. Gọi lại nhiều lần cũng chỉ lưu một bản.",
+        "operationId": "push_subscribe_api_notifications_push_subscribe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscribeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/push/unsubscribe": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Push Unsubscribe",
+        "operationId": "push_unsubscribe_api_notifications_push_unsubscribe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushEndpointIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/push/test": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Push Test",
+        "description": "Gửi thử một thông báo tới chính thiết bị này.",
+        "operationId": "push_test_api_notifications_push_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushEndpointIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/people": {
       "get": {
         "tags": [
@@ -1216,13 +1391,35 @@
         }
       }
     },
+    "/api/people/unattached/count": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Unattached Count",
+        "description": "Chỉ con số, cho các trang có link \"Nhánh chờ nối (N)\".",
+        "operationId": "unattached_count_api_people_unattached_count_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "title": "Response Unattached Count Api People Unattached Count Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/people/unattached": {
       "get": {
         "tags": [
           "people"
         ],
         "summary": "Unattached",
-        "description": "\"Nhánh chờ nối\": người trong họ không có cha mẹ trong cây mà không phải Thủy tổ.",
         "operationId": "unattached_api_people_unattached_get",
         "responses": {
           "200": {
@@ -1388,6 +1585,69 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TreeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tree/book": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Book",
+        "description": "Dữ liệu cho cuốn gia phả in ra: một nhánh, đủ các đời, kèm tên húy, giỗ, mộ, tiểu sử.\n\nCuốn in dễ thất lạc nên người còn sống chỉ có tên và năm sinh. Trả nhiều người một lúc nên\ncó giới hạn lượt riêng, chặt hơn các trang khác.",
+        "operationId": "book_api_tree_book_get",
+        "parameters": [
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Root"
+            }
+          },
+          {
+            "name": "generations",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 30,
+              "minimum": 1,
+              "default": 30,
+              "title": "Generations"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookOut"
                 }
               }
             }
@@ -1585,6 +1845,376 @@
         }
       }
     },
+    "/api/posts/{post_id}/reaction": {
+      "put": {
+        "tags": [
+          "interactions"
+        ],
+        "summary": "React",
+        "operationId": "react_api_posts__post_id__reaction_put",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReactionsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "interactions"
+        ],
+        "summary": "Unreact",
+        "operationId": "unreact_api_posts__post_id__reaction_delete",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReactionsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/posts/{post_id}/reactions": {
+      "get": {
+        "tags": [
+          "interactions"
+        ],
+        "summary": "Reactors",
+        "description": "Ai đã bày tỏ cảm xúc, mới nhất trước.",
+        "operationId": "reactors_api_posts__post_id__reactions_get",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReactorOut"
+                  },
+                  "title": "Response Reactors Api Posts  Post Id  Reactions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/posts/{post_id}/comments": {
+      "get": {
+        "tags": [
+          "interactions"
+        ],
+        "summary": "List Comments",
+        "description": "Các bình luận mới nhất (xếp cũ → mới). `before`: lấy tiếp phần cũ hơn bình luận này.",
+        "operationId": "list_comments_api_posts__post_id__comments_get",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "interactions"
+        ],
+        "summary": "Add Comment",
+        "operationId": "add_comment_api_posts__post_id__comments_post",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{8,100}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comments/{comment_id}": {
+      "put": {
+        "tags": [
+          "interactions"
+        ],
+        "summary": "Edit Comment",
+        "operationId": "edit_comment_api_comments__comment_id__put",
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "interactions"
+        ],
+        "summary": "Delete Comment",
+        "operationId": "delete_comment_api_comments__comment_id__delete",
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comment Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/requests/check": {
       "post": {
         "tags": [
@@ -1713,6 +2343,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 100000,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -1881,6 +2512,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 100000,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -2439,6 +3071,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 100000,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -2717,7 +3350,9 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "type": "integer",
+                  "maximum": 9223372036854775807,
+                  "minimum": 1
                 },
                 {
                   "type": "null"
@@ -3601,6 +4236,346 @@
         ],
         "title": "AdminUserPage"
       },
+      "BookOut": {
+        "properties": {
+          "root_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root Id"
+          },
+          "persons": {
+            "items": {
+              "$ref": "#/components/schemas/BookPerson"
+            },
+            "type": "array",
+            "title": "Persons"
+          },
+          "parent_child": {
+            "items": {
+              "$ref": "#/components/schemas/TreeEdge"
+            },
+            "type": "array",
+            "title": "Parent Child"
+          },
+          "unions": {
+            "items": {
+              "$ref": "#/components/schemas/TreeUnion"
+            },
+            "type": "array",
+            "title": "Unions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "root_id",
+          "persons",
+          "parent_child",
+          "unions"
+        ],
+        "title": "BookOut"
+      },
+      "BookPerson": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "nickname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nickname"
+          },
+          "gender": {
+            "$ref": "#/components/schemas/Gender"
+          },
+          "birth_y": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Y"
+          },
+          "death_y": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Death Y"
+          },
+          "is_living": {
+            "type": "boolean",
+            "title": "Is Living"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "in_clan": {
+            "type": "boolean",
+            "title": "In Clan"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "birth_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth M"
+          },
+          "birth_d": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth D"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "namesake_count": {
+            "type": "integer",
+            "title": "Namesake Count",
+            "default": 0
+          },
+          "is_placeholder": {
+            "type": "boolean",
+            "title": "Is Placeholder",
+            "default": false
+          },
+          "birth_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Order"
+          },
+          "child_count": {
+            "type": "integer",
+            "title": "Child Count"
+          },
+          "taboo_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taboo Name"
+          },
+          "alt_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Alt Names",
+            "default": []
+          },
+          "birth_lunar": {
+            "type": "boolean",
+            "title": "Birth Lunar",
+            "default": false
+          },
+          "birth_approx": {
+            "type": "boolean",
+            "title": "Birth Approx",
+            "default": false
+          },
+          "death_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Death M"
+          },
+          "death_d": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Death D"
+          },
+          "death_lunar": {
+            "type": "boolean",
+            "title": "Death Lunar",
+            "default": false
+          },
+          "death_approx": {
+            "type": "boolean",
+            "title": "Death Approx",
+            "default": false
+          },
+          "memorial_lunar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memorial Lunar"
+          },
+          "birth_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Place"
+          },
+          "hometown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hometown"
+          },
+          "burial_place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Burial Place"
+          },
+          "occupation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occupation"
+          },
+          "bio_md": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio Md"
+          },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/EducationOut"
+            },
+            "type": "array",
+            "title": "Education",
+            "default": []
+          },
+          "descriptions": {
+            "items": {
+              "$ref": "#/components/schemas/DescriptionOut"
+            },
+            "type": "array",
+            "title": "Descriptions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "nickname",
+          "gender",
+          "birth_y",
+          "death_y",
+          "is_living",
+          "generation",
+          "in_clan",
+          "child_count"
+        ],
+        "title": "BookPerson",
+        "description": "Một người trong cuốn gia phả in ra. Người còn sống: chỉ có phần tóm tắt."
+      },
       "CandidateOut": {
         "properties": {
           "id": {
@@ -4041,6 +5016,87 @@
           "code"
         ],
         "title": "CodeIn"
+      },
+      "CommentIn": {
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Body"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "title": "CommentIn"
+      },
+      "CommentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "author_name": {
+            "type": "string",
+            "title": "Author Name"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine"
+          },
+          "can_delete": {
+            "type": "boolean",
+            "title": "Can Delete"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "edited": {
+            "type": "boolean",
+            "title": "Edited"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "body",
+          "author_name",
+          "mine",
+          "can_delete",
+          "created_at",
+          "edited"
+        ],
+        "title": "CommentOut"
+      },
+      "CommentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CommentOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "has_older": {
+            "type": "boolean",
+            "title": "Has Older"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "has_older"
+        ],
+        "title": "CommentPage"
       },
       "DeletedPersonOut": {
         "properties": {
@@ -5830,6 +6886,16 @@
             ],
             "title": "Cover Thumb Url"
           },
+          "reaction_count": {
+            "type": "integer",
+            "title": "Reaction Count",
+            "default": 0
+          },
+          "comment_count": {
+            "type": "integer",
+            "title": "Comment Count",
+            "default": 0
+          },
           "body_md": {
             "type": "string",
             "title": "Body Md"
@@ -5879,6 +6945,9 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "reactions": {
+            "$ref": "#/components/schemas/ReactionsOut"
           }
         },
         "type": "object",
@@ -5895,7 +6964,8 @@
           "body_md",
           "cover_media_id",
           "approved_by_name",
-          "updated_at"
+          "updated_at",
+          "reactions"
         ],
         "title": "PostOut"
       },
@@ -6016,6 +7086,16 @@
               }
             ],
             "title": "Cover Thumb Url"
+          },
+          "reaction_count": {
+            "type": "integer",
+            "title": "Reaction Count",
+            "default": 0
+          },
+          "comment_count": {
+            "type": "integer",
+            "title": "Comment Count",
+            "default": 0
           }
         },
         "type": "object",
@@ -6031,6 +7111,147 @@
           "author_name"
         ],
         "title": "PostSummary"
+      },
+      "PushConfigOut": {
+        "properties": {
+          "public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public_key"
+        ],
+        "title": "PushConfigOut"
+      },
+      "PushEndpointIn": {
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Endpoint"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "endpoint"
+        ],
+        "title": "PushEndpointIn"
+      },
+      "PushSubscribeIn": {
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Endpoint"
+          },
+          "p256dh": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "P256Dh"
+          },
+          "auth": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Auth"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "endpoint",
+          "p256dh",
+          "auth"
+        ],
+        "title": "PushSubscribeIn"
+      },
+      "ReactionIn": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ReactionKind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "ReactionIn"
+      },
+      "ReactionKind": {
+        "type": "string",
+        "enum": [
+          "like",
+          "love",
+          "respect",
+          "congrats",
+          "sad"
+        ],
+        "title": "ReactionKind"
+      },
+      "ReactionsOut": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ReactionKind"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReactionKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allowed": {
+            "items": {
+              "$ref": "#/components/schemas/ReactionKind"
+            },
+            "type": "array",
+            "title": "Allowed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "counts",
+          "mine",
+          "allowed"
+        ],
+        "title": "ReactionsOut"
+      },
+      "ReactorOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReactionKind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "ReactorOut"
       },
       "ReauthIn": {
         "properties": {
@@ -7298,6 +8519,53 @@
           "headers"
         ],
         "title": "UploadOut"
+      },
+      "UploadStatusOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "processing",
+              "ready",
+              "failed"
+            ],
+            "title": "State"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "media": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MediaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "state"
+        ],
+        "title": "UploadStatusOut",
+        "description": "waiting: chưa nhận được file · processing: worker đang xử lý · failed: xem `error`."
       },
       "UserActionIn": {
         "properties": {

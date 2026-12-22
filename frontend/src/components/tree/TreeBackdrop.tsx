@@ -1,7 +1,7 @@
 "use client";
 
 import { useViewport } from "@xyflow/react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { TempleDrawing } from "@/components/site/TempleDrawing";
 import {
@@ -12,6 +12,7 @@ import {
   SpecialtySpot,
 } from "@/components/tree/MapArt";
 import { HP_MAP, VN_MAP, geo, type MapProj } from "@/components/tree/vnMap";
+import { clamp01, countryFit, lerp, progress, zoomStops } from "@/lib/treeFrame";
 
 /**
  * Nền khung cây đi theo mức zoom, như máy quay hạ dần từ trên cao:
@@ -20,89 +21,46 @@ import { HP_MAP, VN_MAP, geo, type MapProj } from "@/components/tree/vnMap";
  *   phóng tiếp → nhà thờ họ.
  * Mỗi tầng phóng to quanh điểm đích rồi mờ đi, tầng sau hiện ra từ nhỏ tới vừa.
  * Mỗi tầng tự vẽ nét một lần, lúc nó xuất hiện lần đầu.
+ * Nền đứng yên trong khung khi kéo cây; chỉ đổi theo zoom.
  */
 
-// Mốc zoom (thang log) tính theo mức thu nhỏ tối đa (cả cây vừa khít khung):
-// thu nhỏ hết cỡ chỉ thấy bản đồ nước, giữa chặng thấy tỉnh, phóng to thấy nhà thờ.
-function zoomStops(minZoom: number) {
-  const country = Math.min(minZoom, 0.6);
-  const home = Math.min(1.2, Math.max(0.7, country * 2.5));
-  return { country, province: Math.sqrt(country * home), home };
-}
 // Mỗi chặng bay, tầng cũ phóng to bấy nhiêu lần trước khi biến mất.
 const FLY_1 = 8;
 const FLY_2 = 5;
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const smooth = (v: number) => v * v * (3 - 2 * v);
-const progress = (z: number, from: number, to: number) =>
-  smooth(
-    clamp01((Math.log(z) - Math.log(from)) / (Math.log(to) - Math.log(from))),
-  );
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
 type Pt = { x: number; y: number };
-type Vp = { x: number; y: number; zoom: number };
 
-/**
- * Chế độ "nền đi theo cây": tâm cảnh nền bám vào một điểm trên cây (toạ độ của cây).
- * Người dùng kéo / cuộn → điểm đó đi theo cây, nền trượt theo.
- * Máy tự di chuyển (nút phóng to, tới chỗ tôi…) → giữ nguyên độ lệch của nền để không giật;
- * "Vừa màn hình" thì đưa nền về giữa.
- */
-export function createBackdropAnchor() {
-  let point: Pt | null = null;
-  let last: Vp | null = null;
-  let recenter = true;
-  const subs = new Set<() => void>();
-  const set = (p: Pt) => {
-    point = p;
-    subs.forEach((f) => f());
+/** Độ hiện của từng tầng ở một mức zoom. */
+function stage(zoom: number, minZoom: number) {
+  const stops = zoomStops(minZoom);
+  const a = progress(zoom, stops.country, stops.province); // nước → tỉnh
+  const b = progress(zoom, stops.province, stops.home); // tỉnh → nhà thờ
+  const op = { country: 1 - a, province: a * (1 - b), home: b };
+  // Chữ và hình trang trí chỉ hiện khi tấm bản đồ đã ổn định, để lúc đang bay không bị chồng chữ.
+  const detail = {
+    country: 1 - clamp01((a - 0.12) / 0.25),
+    province: clamp01((a - 0.62) / 0.3) * (1 - clamp01((b - 0.08) / 0.3)),
   };
-  return {
-    subscribe(f: () => void) {
-      subs.add(f);
-      return () => void subs.delete(f);
-    },
-    get: () => point,
-    /** Lần tự di chuyển kế tiếp đưa nền về giữa. */
-    recenter() {
-      recenter = true;
-    },
-    move(vp: Vp, byUser: boolean, w: number, h: number) {
-      if (!byUser || !point) {
-        const keep = !recenter && point && last;
-        const d = keep
-          ? {
-              x: point!.x * last!.zoom + last!.x - w / 2,
-              y: point!.y * last!.zoom + last!.y - h / 2,
-            }
-          : { x: 0, y: 0 };
-        set({
-          x: (w / 2 + d.x - vp.x) / vp.zoom,
-          y: (h / 2 + d.y - vp.y) / vp.zoom,
-        });
-      }
-      last = vp;
-    },
-    end(byUser: boolean) {
-      if (!byUser) recenter = false;
-    },
-  };
+  return { a, b, op, detail };
 }
-export type BackdropAnchor = ReturnType<typeof createBackdropAnchor>;
+
+/** Hàng đặc sản hiện cùng tấm bản đồ tỉnh. Đặt sau cây trong khung để nằm trên các thẻ. */
+export function ProvinceLegend({ minZoom }: { minZoom: number }) {
+  const { zoom } = useViewport();
+  const { op, detail } = stage(zoom, minZoom);
+  const opacity = op.province * detail.province;
+  return opacity > 0.01 ? <SpecialtyLegend opacity={opacity} /> : null;
+}
 
 export function TreeBackdrop({
   minZoom,
-  anchored,
-  anchor,
+  crownX,
 }: {
   minZoom: number;
-  anchored: boolean;
-  anchor: BackdropAnchor;
+  /** Tâm ngang (pixel) của thẻ trên cùng khi thu nhỏ hết cỡ: dấu Hải Phòng nằm ngay trên thẻ đó. */
+  crownX: number;
 }) {
-  const { x, y, zoom } = useViewport();
-  const point = useSyncExternalStore(anchor.subscribe, anchor.get, anchor.get);
+  const { zoom } = useViewport();
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [drawn, setDrawn] = useState({
@@ -121,15 +79,7 @@ export function TreeBackdrop({
     return () => ro.disconnect();
   }, []);
 
-  const stops = zoomStops(minZoom);
-  const a = progress(zoom, stops.country, stops.province); // nước → tỉnh
-  const b = progress(zoom, stops.province, stops.home); // tỉnh → nhà thờ
-  const op = { country: 1 - a, province: a * (1 - b), home: b };
-  // Chữ và hình trang trí chỉ hiện khi tấm bản đồ đã ổn định, để lúc đang bay không bị chồng chữ.
-  const detail = {
-    country: 1 - clamp01((a - 0.12) / 0.25),
-    province: clamp01((a - 0.62) / 0.3) * (1 - clamp01((b - 0.08) / 0.3)),
-  };
+  const { a, b, op, detail } = stage(zoom, minZoom);
 
   // Đánh dấu tầng đã xuất hiện (cập nhật ngay khi render, theo mẫu "điều chỉnh state theo props" của React).
   const seen = {
@@ -145,24 +95,14 @@ export function TreeBackdrop({
     setDrawn(seen);
 
   const { w, h } = size;
-  // Nền đi theo cây: dời cả cảnh theo điểm neo. Ghim nền: nhà thờ chỉ trôi nhẹ khi kéo cây.
-  const shift =
-    anchored && point
-      ? { x: point.x * zoom + x - w / 2, y: point.y * zoom + y - h / 2 }
-      : { x: 0, y: 0 };
-  const drift = anchored ? 0 : 48 * Math.tanh(x / 2400);
   const templeW = Math.max(880, Math.min(1320, w));
-  const door: Pt = { x: w / 2 + drift, y: h - (92 * templeW) / 1200 };
+  const door: Pt = { x: w / 2, y: h - (92 * templeW) / 1200 };
 
   // Vị trí "vừa khung" của hai tấm bản đồ, và điểm đích của từng tấm trên màn hình.
-  const fitC = Math.min((w * 0.9) / VN_MAP.w, (h * 0.88) / VN_MAP.h);
-  const offC: Pt = {
-    x: (w - VN_MAP.w * fitC) / 2,
-    y: (h - VN_MAP.h * fitC) / 2,
-  };
+  const { scale: fitC, targetY } = countryFit(size);
   const tC: Pt = {
-    x: offC.x + VN_MAP.target.x * fitC,
-    y: offC.y + VN_MAP.target.y * fitC,
+    x: Math.min(w * 0.82, Math.max(w * 0.18, crownX)),
+    y: targetY,
   };
   const fitP = Math.min((w * 0.94) / HP_MAP.w, (h * 0.84) / HP_MAP.h);
   const offP: Pt = {
@@ -198,12 +138,7 @@ export function TreeBackdrop({
           style={{ opacity: op.home }}
         />
       )}
-      <div
-        className="absolute inset-0"
-        style={{
-          transform: `translate(${shift.x.toFixed(1)}px, ${shift.y.toFixed(1)}px)`,
-        }}
-      >
+      <div className="absolute inset-0">
         {w > 0 && (
           <svg
             className="absolute inset-0 size-full overflow-visible"
@@ -239,16 +174,13 @@ export function TreeBackdrop({
             <TempleDrawing
               className="absolute bottom-0 left-1/2 w-[max(880px,min(1320px,100%))]"
               style={{
-                transform: `translateX(calc(-50% + ${drift.toFixed(1)}px)) scale(${sT.toFixed(4)})`,
+                transform: `translateX(-50%) scale(${sT.toFixed(4)})`,
                 transformOrigin: "50% 77%",
               }}
             />
           </div>
         )}
       </div>
-      {op.province * detail.province > 0.01 && (
-        <SpecialtyLegend opacity={op.province * detail.province} />
-      )}
     </div>
   );
 }
@@ -310,7 +242,8 @@ function CountryMap({ scale, detail }: { scale: number; detail: number }) {
             Vịnh Bắc Bộ
           </MapLabel>
           <MapLabel
-            x={target.x + px(16)}
+            // Ra ngoài bờ biển Quảng Ninh, nếu không chữ chìm vào nét bản đồ.
+            x={target.x + 98 + px(6)}
             y={target.y + px(5)}
             size={px(14)}
             weight={600}

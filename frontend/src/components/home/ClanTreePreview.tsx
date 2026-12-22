@@ -40,11 +40,11 @@ export function ClanTreePreview({ tree }: { tree: Tree }) {
           Thủy tổ
           <span className="h-px w-6 bg-bronze/60" />
         </span>
-        <div className="tree-card flex items-stretch rounded-[14px] animate-[pop-in_600ms_var(--ease-out)_both]" data-root="true">
+        <div className="tree-card flex flex-col items-stretch rounded-[14px] sm:flex-row animate-[pop-in_600ms_var(--ease-out)_both]" data-root="true">
           <Mini p={root} seal />
           {spouse && (
             <>
-              <span className="my-3 w-px bg-line" />
+              <span className="mx-4 h-px bg-line sm:mx-0 sm:my-3 sm:h-auto sm:w-px" />
               <Mini p={spouse} />
             </>
           )}
@@ -100,7 +100,7 @@ function Mini({ p, seal = false }: { p: Node; seal?: boolean }) {
       </span>
       <span className="min-w-0 text-left">
         <span className="block text-[15px] leading-tight font-semibold">{p.full_name}</span>
-        <span className="mt-1 flex items-center gap-1 text-xs text-ink-soft tabular-nums">
+        <span className="mt-1 flex items-center gap-1 text-xs whitespace-nowrap text-ink-soft tabular-nums">
           {!p.is_living && <IconIncense size={12} className="text-bronze" />}
           {lifespan(p)}
         </span>

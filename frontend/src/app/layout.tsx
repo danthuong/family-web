@@ -15,6 +15,8 @@ const beVietnam = Be_Vietnam_Pro({
 
 export const metadata: Metadata = {
   title: { default: "Gia phả dòng họ", template: "%s · Gia phả dòng họ" },
+  appleWebApp: { capable: true, title: "Gia phả" },
+  icons: { icon: "/favicon.ico", apple: "/icons/apple-touch-icon.png" },
   robots: { index: false, follow: false, nocache: true },
 };
 

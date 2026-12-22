@@ -78,6 +78,7 @@ export function lifespan(
 ): string {
   const full = p.birth_y && p.birth_m && p.birth_d ? `${p.birth_d}/${p.birth_m}/${p.birth_y}` : null;
   const b = full ?? p.birth_y ?? "?";
+  if (!p.birth_y && !p.death_y) return p.is_living === false ? "Đã mất" : "";
   if (p.is_living && !p.death_y) return p.birth_y ? `Sinh ${b}` : "";
   return `${b} – ${p.death_y ?? "?"}`;
 }

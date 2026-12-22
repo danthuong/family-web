@@ -43,6 +43,7 @@ const LABELS: Record<string, string> = {
   "post.published": "đăng bản tin",
   "post.updated": "sửa bản tin",
   "post.deleted": "xoá bản tin",
+  "comment.deleted": "xoá bình luận của người khác",
   "security.read_rate_exceeded": "⚠ tải dữ liệu bất thường",
   "security.auto_suspended": "⚠ tự động khoá tài khoản",
 };

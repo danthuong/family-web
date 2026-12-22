@@ -97,7 +97,7 @@ export const SPECIALTIES: Specialty[] = [
   { key: "gai", name: "Bánh gai", place: "Ninh Giang", lon: 106.39, lat: 20.73 },
 ];
 
-/** Chấm đánh số đúng chỗ trên bản đồ, khớp với số trong cột chú thích. */
+/** Chấm đánh số đúng chỗ trên bản đồ, khớp với số trong hàng chú thích. */
 export function SpecialtySpot({ n, nudge = [0, 0] }: { n: number; nudge?: [number, number] }) {
   return (
     <g className="bd-fade" transform={`translate(${nudge[0]} ${nudge[1]})`}>
@@ -110,30 +110,31 @@ export function SpecialtySpot({ n, nudge = [0, 0] }: { n: number; nudge?: [numbe
 }
 
 /** Cột chú thích đặc sản ở mép phải khung cây. */
+/** Chú thích đặc sản: một hàng ở góc trên bên phải, nằm trên cây để thẻ không che mất chữ. */
 export function SpecialtyLegend({ opacity }: { opacity: number }) {
   return (
-    <div className="bd-legend absolute top-20 right-3 hidden flex-col gap-2 sm:flex" style={{ opacity }}>
-      <p className="pr-1 text-right text-xs font-semibold text-ink-soft">Đặc sản Hải Dương</p>
-      {SPECIALTIES.map((s, i) => (
-        <div key={s.key} className="flex items-center justify-end gap-2.5">
-          <div className="text-right leading-tight">
-            <p className="text-[13px] font-semibold text-ink">{s.name}</p>
-            <p className="text-[11px] text-ink-soft">{s.place}</p>
-          </div>
-          <svg width={48} height={48} viewBox="-24 -24 48 48" className="shrink-0 overflow-visible" fill="none" strokeLinecap="round" strokeLinejoin="round">
-            <circle r={22} className="bd-medal" />
-            <g transform="scale(0.72)">
-              <SpecialtyArt k={s.key} />
-            </g>
-            <g transform="translate(-17 -17)">
-              <circle r={8} className="bd-spot-ring" />
-              <text y={3.5} textAnchor="middle" fontSize={10} fontWeight={600} className="bd-spot-num">
-                {i + 1}
-              </text>
-            </g>
-          </svg>
-        </div>
-      ))}
+    <div className="bd-legend pointer-events-none absolute top-3 right-3 rounded-2xl px-2 pt-2 pb-2.5" style={{ opacity }}>
+      <p className="px-2 text-right text-xs font-semibold text-ink-soft">Đặc sản Hải Dương</p>
+      <ol className="mt-1.5 flex">
+        {SPECIALTIES.map((s, i) => (
+          <li key={s.key} className="flex w-[92px] flex-col items-center px-1 text-center leading-tight">
+            <svg width={44} height={44} viewBox="-24 -24 48 48" className="shrink-0 overflow-visible" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <circle r={22} className="bd-medal" />
+              <g transform="scale(0.72)">
+                <SpecialtyArt k={s.key} />
+              </g>
+              <g transform="translate(-17 -17)">
+                <circle r={8} className="bd-spot-ring" />
+                <text y={3.5} textAnchor="middle" fontSize={10} fontWeight={600} className="bd-spot-num">
+                  {i + 1}
+                </text>
+              </g>
+            </svg>
+            <p className="mt-1.5 text-xs font-semibold whitespace-nowrap text-ink">{s.name}</p>
+            <p className="mt-0.5 text-[11px] text-balance text-ink-soft">{s.place}</p>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

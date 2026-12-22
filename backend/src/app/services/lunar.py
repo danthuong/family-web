@@ -7,6 +7,11 @@
 import math
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
+
+# Các hàm dưới đây thuần tuý (cùng đầu vào → cùng kết quả) nhưng tính khá nặng, mà lịch giỗ hỏi lại
+# cùng những ngày đó ở mỗi lần mở trang → nhớ kết quả.
+_cached = lru_cache(maxsize=8192)
 
 TZ = 7.0
 _PI = math.pi
@@ -90,6 +95,7 @@ def _new_moon_day(k: int) -> int:
     return _int(_new_moon(k) + 0.5 + TZ / 24)
 
 
+@_cached
 def _month11(yy: int) -> int:
     off = jd_from_date(31, 12, yy) - 2415021
     k = _int(off / 29.530588853)
@@ -99,6 +105,7 @@ def _month11(yy: int) -> int:
     return nm
 
 
+@_cached
 def _leap_month_offset(a11: int) -> int:
     k = _int((a11 - 2415021.076998695) / 29.530588853 + 0.5)
     i = 1
@@ -128,6 +135,7 @@ def can_chi(lunar_year: int) -> str:
     return f"{_CAN[(lunar_year + 6) % 10]} {_CHI[(lunar_year + 8) % 12]}"
 
 
+@_cached
 def to_lunar(d: date) -> LunarDate:
     day_number = jd_from_date(d.day, d.month, d.year)
     k = _int((day_number - 2415021.076998695) / 29.530588853)
@@ -158,6 +166,7 @@ def to_lunar(d: date) -> LunarDate:
     return LunarDate(lunar_day, lunar_month, lunar_year, leap)
 
 
+@_cached
 def _month_start(month: int, year: int, leap: bool) -> int | None:
     """Ngày Julius của mùng 1 tháng âm; None nếu năm đó không có tháng nhuận này."""
     if month < 11:
@@ -205,6 +214,7 @@ def memorial_date(month: int, day: int, lunar_year: int) -> date:
     return result
 
 
+@_cached
 def next_memorial(month: int, day: int, today: date) -> tuple[date, int]:
     """Lần giỗ tới (kể cả hôm nay) → (ngày dương, năm âm lịch của lần giỗ đó)."""
     ly = to_lunar(today).year

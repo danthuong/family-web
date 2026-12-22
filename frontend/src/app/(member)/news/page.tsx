@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { PostCounts } from "@/components/news/NewsCard";
 import { IconArrowRight, IconCalendar, IconPin } from "@/components/site/Icons";
 import { serverApi } from "@/lib/api/server";
 import {
@@ -44,7 +45,7 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
     <div className="flex flex-col gap-12 pt-6">
       <header className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h1 className="text-6xl font-extrabold tracking-[-0.045em] sm:text-7xl">
+          <h1 className="text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl">
             Bản tin
           </h1>
           <p className="mt-4 max-w-md text-2xl leading-snug text-ink-soft">
@@ -183,7 +184,10 @@ function Featured({ post }: { post: PostSummary }) {
           >
             Đọc tiếp <IconArrowRight size={18} />
           </Link>
-          {post.author_name && <Author name={post.author_name} />}
+          <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <PostCounts post={post} />
+              {post.author_name && <Author name={post.author_name} />}
+            </span>
         </div>
       </div>
       {post.cover_url && (
@@ -238,7 +242,10 @@ function TimelineItem({ post }: { post: PostSummary }) {
             >
               Đọc tiếp
             </Link>
-            {post.author_name && <Author name={post.author_name} />}
+            <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <PostCounts post={post} />
+              {post.author_name && <Author name={post.author_name} />}
+            </span>
           </div>
         </div>
         {post.cover_thumb_url && (

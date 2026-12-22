@@ -45,7 +45,7 @@ export default async function NewPersonPage({ searchParams }: PageProps<"/people
     const { data: clan } = await api.GET("/api/clan");
     return (
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
-        <h1 className="text-3xl font-bold tracking-tight text-ink">{me.role === "admin" ? "Thêm người" : "Đề xuất thêm người"}</h1>
+        <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink">{me.role === "admin" ? "Thêm người" : "Đề xuất thêm người"}</h1>
         <AddPersonChooser hasFounder={Boolean(clan?.founder_id)} verb={me.role === "admin" ? "Thêm" : "Đề xuất"} />
       </div>
     );
@@ -88,7 +88,7 @@ export default async function NewPersonPage({ searchParams }: PageProps<"/people
   }[type];
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <h1 className="tracking-tight text-3xl font-bold text-ink">
+      <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink">
         {title}
         {anchor ? ` — ${anchor.full_name}` : ""}
       </h1>

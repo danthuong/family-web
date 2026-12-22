@@ -11,6 +11,7 @@ from app.db.base import utcnow
 from app.models import Media, Notification, Post, User
 from app.models.enums import MediaStatus, PostCategory, UserStatus
 from app.schemas.post import PostOut, PostSummary
+from app.services import interactions, push
 from app.services import media as media_svc
 
 CATEGORY_LABELS = {
@@ -74,9 +75,15 @@ async def attach_covers(
 
 
 async def full(
-    db: AsyncSession, post: Post, author_name: str | None, approver_name: str | None
+    db: AsyncSession,
+    post: Post,
+    author_name: str | None,
+    approver_name: str | None,
+    *,
+    viewer_id: uuid.UUID,
 ) -> PostOut:
     (head,) = await attach_covers(db, [summary(post, author_name)], [post])
+    await interactions.attach_counts(db, [head])
     attachments = await media_svc.post_media(db, post.id)
     cover = None
     if head.cover_url and post.cover_media_id:
@@ -90,6 +97,7 @@ async def full(
         media=await media_svc.to_out(db, attachments),
         approved_by_name=approver_name,
         updated_at=post.updated_at,
+        reactions=await interactions.reactions(db, post, viewer_id),
     )
 
 
@@ -108,7 +116,8 @@ def snapshot(post: Post) -> dict[str, Any]:
 
 
 async def publish(db: AsyncSession, post: Post, *, actor: User, notify: bool) -> None:
-    """Đăng lần đầu: ghi thời điểm và (tuỳ chọn) báo cho mọi thành viên trong app."""
+    """Đăng lần đầu: ghi thời điểm và (tuỳ chọn) báo cho mọi thành viên: chuông trong web,
+    kèm thông báo đẩy tới các thiết bị đã bật."""
     post.published_at = utcnow()
     if not notify:
         return
@@ -129,6 +138,15 @@ async def publish(db: AsyncSession, post: Post, *, actor: User, notify: bool) ->
                 user_id=user_id, type="post.published", ref_type="post", ref_id=post.id, data=data
             )
         )
+    when = post.event_date.strftime("%d/%m/%Y") if post.event_date else None
+    where_when = " · ".join(x for x in (when, post.event_place) if x)
+    msg = push.message(
+        title=f"{CATEGORY_LABELS[post.category]}: {post.title}",
+        body="\n".join(x for x in (where_when, post.excerpt) if x),
+        url=f"/news/{post.id}",
+        tag=f"post-{post.id}",
+    )
+    await push.to_members(db, msg, exclude=actor.id)
 
 
 async def get_post(db: AsyncSession, post_id: uuid.UUID, *, include_drafts: bool) -> Any:

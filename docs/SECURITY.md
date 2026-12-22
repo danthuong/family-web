@@ -1,6 +1,6 @@
 # Bảo mật — hiện trạng & việc cần làm
 
-Đối chiếu với mục 10 của `docs/PLAN.md`. Cập nhật lần cuối: 13/12/2026 (hết giai đoạn 5).
+Đối chiếu với mục 10 của `docs/PLAN.md`. Cập nhật lần cuối: 22/12/2026.
 
 ✅ đã làm và có test/đã chạy thử · 🟡 làm một phần · ⬜ chưa làm · ☁️ cấu hình lúc deploy (xem `docs/DEPLOY.md`)
 
@@ -22,10 +22,10 @@
 | | Biện pháp |
 |---|---|
 | ✅ | Argon2id; tối thiểu 10 ký tự; chặn mật khẩu phổ biến |
-| ✅ | Khoá tài khoản tăng dần khi sai nhiều lần + email cảnh báo; giới hạn theo IP |
+| ✅ | Khoá tài khoản tăng dần khi sai nhiều lần + email cảnh báo; giới hạn theo IP. Đoán song song vẫn đếm đúng từng lượt |
 | ✅ | Không lộ email đã đăng ký (đăng ký / quên mật khẩu luôn trả cùng thông báo) |
 | ✅ | Token email: ngẫu nhiên, chỉ lưu hash, dùng một lần, hết hạn nhanh |
-| ✅ | Cookie phiên `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`; hết hạn khi không hoạt động + hạn tuyệt đối; đổi mật khẩu thu hồi mọi phiên |
+| ✅ | Cookie phiên `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`; hết hạn sau 30 ngày không vào; hạn tối đa 365 ngày (admin 90 ngày); đổi mật khẩu thu hồi mọi phiên khác và ngừng thông báo đẩy trên các máy đó |
 | ✅ | Admin bắt buộc 2FA (TOTP), secret mã hoá khi lưu, mã khôi phục dùng một lần |
 | 🟡 | Nhập lại mật khẩu cho thao tác nhạy cảm: **có** ở cấp/thu quyền admin, tắt 2FA người khác, bật/tắt 2FA của mình. Xoá/gộp hồ sơ đi qua luồng đề xuất–duyệt có nhật ký, chưa hỏi lại mật khẩu |
 | 🟡 | Email thông báo: có khi đổi mật khẩu, bị khoá, bị tự động tạm khoá. **Chưa có** email "đăng nhập từ thiết bị mới" |
@@ -42,10 +42,12 @@
 |---|---|
 | ✅ | CSRF: kiểm tra `Origin`/`Sec-Fetch-Site` + header bắt buộc trên mọi request ghi |
 | ✅ | CSP có nonce + `strict-dynamic` (chặn cả `eval` — đã thử bằng trình duyệt), `frame-ancestors 'none'`, HSTS preload, nosniff, Referrer-Policy, Permissions-Policy |
+| ✅ | Bình luận là chữ thuần, giới hạn 20 lượt / 10 phút; chỉ người viết sửa được, admin xoá được và có ghi nhật ký |
+| ✅ | Thông báo đẩy: nội dung mã hoá đầu cuối; chỉ gửi tới máy chủ của Google/Apple/Mozilla/Microsoft, không theo chuyển hướng (chống SSRF); đăng xuất là ngừng nhận (`services/push.py`) |
 | ✅ | Markdown không render HTML; React tự escape |
 | ✅ | Chỉ truy vấn tham số hoá (ruff `S608`); Pydantic chặt, không nhận trường lạ; giới hạn kích thước body |
 | ✅ | Ký tự NUL / Unicode hỏng bị từ chối ở mọi body (`StrictModel`) và URL (`NulByteMiddleware`); `%` `_` trong ô tìm kiếm được escape; lỗi 422 không lặp lại dữ liệu đã gửi. Test tấn công từng ô nhập: `backend/tests/test_injection.py` |
-| ✅ | Upload: URL ký có hạn 5 phút, khoá loại/dung lượng; ảnh được **encode lại** (xoá GPS/EXIF), PDF có mã chạy tự động bị từ chối; vùng cách ly trước khi duyệt; bucket private, xem qua link ký vài phút |
+| ✅ | Upload: URL ký có hạn 5 phút, khoá loại/dung lượng; worker **encode lại** ảnh (xoá GPS/EXIF) trong container giới hạn RAM; chưa xử lý xong thì không ai xem được, PDF có mã chạy tự động bị từ chối; vùng cách ly trước khi duyệt; bucket private, xem qua link ký vài phút |
 | ✅ | Chống gửi trùng: `Idempotency-Key` cho tạo đề xuất/bản tin/upload; chặn đề xuất y hệt đang chờ |
 
 ## Dữ liệu & bí mật

@@ -12,7 +12,7 @@ x-backend: &backend
   build: ./backend
   image: giapha-backend
   env_file: .env.prod
-  environment:
+  environment: &backend-env
     ENV: prod
     CLIENT_IP_HEADER: cf-connecting-ip
     # User giới hạn quyền (deploy/db-init/10-app-role.sh): chỉ đọc/ghi dữ liệu, không DDL, không sửa audit_log.
@@ -58,13 +58,22 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
+  # Số tiến trình API: BACKEND_WORKERS trong .env.prod (xem docs/DEPLOY.md mục 7).
   backend:
     <<: *backend
+    environment:
+      <<: *backend-env
+      WEB_CONCURRENCY: ${BACKEND_WORKERS:-2}
 
+  # Gửi email, xử lý ảnh tải lên, dọn dẹp. Chỉ chạy MỘT container; cần nhanh hơn thì tăng MEDIA_CONCURRENCY.
   worker:
     <<: *backend
     command: ["python", "-m", "app.worker"]
     healthcheck: { disable: true }
+    # Đợi làm nốt ảnh/email đang dở khi dừng hoặc cập nhật.
+    stop_grace_period: 60s
+    # Ảnh "độc" ngốn RAM thì chỉ worker bị khởi động lại, không kéo sập cả máy.
+    mem_limit: ${WORKER_MEMORY:-1500m}
 
   frontend:
     build:
@@ -75,6 +84,8 @@ services:
     environment:
       BACKEND_URL: http://backend:8000
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      # Số tiến trình Next.js trong container. Đừng tăng số container (xem docs/DEPLOY.md mục 7).
+      FRONTEND_WORKERS: ${FRONTEND_WORKERS:-1}
     restart: unless-stopped
     read_only: true
     tmpfs: [/tmp, /app/.next/cache]

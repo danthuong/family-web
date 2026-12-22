@@ -19,8 +19,10 @@ RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY --from=build --chown=app:app /app/public ./public
+COPY --chown=app:app cluster.js ./
 USER app
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD wget -q --spider http://127.0.0.1:3000/login || exit 1
-CMD ["node", "server.js"]
+# Số tiến trình: biến FRONTEND_WORKERS (mặc định 1).
+CMD ["node", "cluster.js"]

@@ -1,4 +1,4 @@
-# Checkpoint — 2026-12-19 (sau giai đoạn 5 + nghiệp vụ)
+# Checkpoint — 2026-12-22 (sau bảo mật đầu vào + chịu tải)
 
 Cả 6 giai đoạn trong `docs/PLAN.md` đã xong. Việc còn lại là **deploy** (theo `docs/DEPLOY.md`) và vài mục ⬜ trong `docs/SECURITY.md`.
 
@@ -22,9 +22,29 @@ Cả 6 giai đoạn trong `docs/PLAN.md` đã xong. Việc còn lại là **depl
   - Tự nhận hồ sơ (`account_link`, cờ `link_me`); sửa & gửi lại đề xuất bị từ chối (`resubmitted_from_id`).
   - Xưng hô: ghi chú khi tính qua người chưa rõ tên / chưa rõ thứ bậc / nhánh chưa nối; cây xếp anh chị bên
     trái theo cùng quy tắc với `kinship.senior()`.
+- Cây: con không có con cháu xếp cột dọc, nền đi theo cây (0dc4884). Bảo mật đầu vào (facfcdb).
+- Chịu tải (2026-12-22, xem `docs/DEPLOY.md` mục 7):
+  - Ảnh tải lên xử lý trong worker (`services/media_jobs.py`, trạng thái `processing`); job có hạn giữ chỗ, thử lại,
+    báo lỗi cho người tải. Worker chia làn ảnh / email, tắt êm khi nhận SIGTERM.
+  - Argon2 chạy ở nhóm luồng riêng; login không giữ kết nối database khi kiểm tra mật khẩu.
+  - Pool database cố định (không overflow); nhớ kết quả tính âm lịch; bớt truy vấn ở cây, danh sách, nhánh chờ nối.
+  - `BACKEND_WORKERS`, `FRONTEND_WORKERS` (`frontend/cluster.js`), `MEDIA_CONCURRENCY`, `WORKER_MEMORY`, `DB_POOL_SIZE`.
+
+- Thông báo đẩy, tương tác, giao diện (2026-12-22):
+  - Web Push (`services/push.py`, `public/sw.js`, `components/notifications/`): bật ở Tài khoản hoặc trang Thông báo.
+    Bản tin mới gửi tới mọi máy đã bật; bình luận chỉ đẩy tới người đăng bài. Thiết bị gắn với phiên đăng nhập.
+  - Cảm xúc + bình luận dưới bản tin (`api/interactions.py`). Tin buồn chỉ có "Kính trọng", "Chia buồn".
+    Thông báo bình luận chưa đọc được gộp theo bài.
+  - Giữ đăng nhập: 30 ngày không vào mới hết hạn.
+  - Khung cây (`lib/treeFrame.ts`): nền ghim cố định, bỏ chế độ nền đi theo cây; mọi kiểu kéo/cuộn bị giới hạn trong
+    phạm vi cây; thu nhỏ hết cỡ thì gốc nằm ngay dưới dấu Hải Phòng; quầng mờ quanh thẻ; đặc sản xếp hàng góc trên phải.
+  - In gia phả (`/tree/print`, `lib/phaky.ts`, `components/phaky/`, API `/api/tree/book`): bìa, phả ký, phả đồ A4 ngang,
+    phả hệ theo từng đời (số "đời.thứ tự"), bảng tra tên. Người còn sống chỉ in tên và năm sinh.
+  - "Gửi thử" thông báo: chờ service worker báo lại, rồi chỉ cách bật trong hệ điều hành nếu không thấy hiện.
+  - Chỉnh giao diện: thẻ bản tin, danh sách thành viên theo đời, thông báo, xưng hô, lịch giỗ, hồ sơ, cây trên điện thoại.
 
 ## Trạng thái kiểm thử
-- Backend 128 test pass; ruff sạch. Frontend tsc/eslint/build sạch. pip-audit + npm audit: 0 lỗ hổng.
+- Backend 183 test pass; ruff sạch. Frontend tsc/eslint/build sạch. pip-audit + npm audit: 0 lỗ hổng.
 - Đã chạy thử trên trình duyệt (Playwright, DB `giapha_e2e`): lịch giỗ, xưng hô, in phả ký → PDF, Turnstile (khoá test của Cloudflare).
 - Đã chạy nguyên bộ production local (không cloudflared): migrate, backend, worker, frontend, backup;
   user `giapha_app` bị chặn sửa/xoá audit_log, tạo/xoá bảng.

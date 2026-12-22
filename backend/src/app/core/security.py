@@ -1,7 +1,9 @@
+import asyncio
 import hashlib
 import hmac
 import re
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 
 from pwdlib import PasswordHash
 
@@ -13,6 +15,11 @@ _hasher = PasswordHash.recommended()  # Argon2id
 # Dùng khi email không tồn tại: vẫn tốn thời gian verify như bình thường
 # → kẻ tấn công không đoán được email nào đã đăng ký qua thời gian phản hồi.
 _DUMMY_HASH = _hasher.hash(secrets.token_urlsafe(16))
+
+# Mỗi lần băm tốn ~50ms CPU và 64MB RAM. Chạy ở luồng riêng để không chặn các request khác,
+# và giới hạn số lần băm cùng lúc để nhiều người đăng nhập một lượt không làm hết RAM.
+_HASH_THREADS = 2
+_hash_pool = ThreadPoolExecutor(max_workers=_HASH_THREADS, thread_name_prefix="argon2")
 
 PASSWORD_MIN = 10
 PASSWORD_MAX = 128
@@ -64,6 +71,20 @@ def verify_password(password: str, password_hash: str | None) -> tuple[bool, str
         _hasher.verify(password, _DUMMY_HASH)
         return False, None
     return _hasher.verify_and_update(password, password_hash)
+
+
+async def hash_password_async(password: str) -> str:
+    """Dùng trong API. Gọi khi KHÔNG giữ kết nối database (có thể phải xếp hàng chờ)."""
+    return await asyncio.get_running_loop().run_in_executor(_hash_pool, hash_password, password)
+
+
+async def verify_password_async(
+    password: str, password_hash: str | None
+) -> tuple[bool, str | None]:
+    """Như `verify_password`, dùng trong API. Gọi khi KHÔNG giữ kết nối database."""
+    return await asyncio.get_running_loop().run_in_executor(
+        _hash_pool, verify_password, password, password_hash
+    )
 
 
 def _alnum(text: str) -> str:

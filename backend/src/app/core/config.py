@@ -20,9 +20,18 @@ class Settings(BaseSettings):
     # - để trống: dùng IP kết nối trực tiếp.
     client_ip_header: str = "x-forwarded-for"
 
+    # Số kết nối database của MỖI tiến trình. Tổng của mọi tiến trình phải nhỏ hơn
+    # max_connections của Postgres (xem docs/DEPLOY.md mục 7).
+    db_pool_size: int = Field(default=10, ge=1, le=100)
+    # Worker: số ảnh xử lý cùng lúc. Mỗi ảnh lớn tốn tới vài trăm MB RAM.
+    media_concurrency: int = Field(default=2, ge=1, le=16)
+
     # Phiên đăng nhập
-    session_idle_days: int = 14
-    session_absolute_days: int = 60
+    # Giữ đăng nhập trên thiết bị: 1 tháng không vào web mới phải đăng nhập lại.
+    session_idle_days: int = 30
+    # Hạn tối đa dù vào đều; admin có quyền lớn hơn nên ngắn hơn.
+    session_absolute_days: int = 365
+    admin_session_absolute_days: int = 90
 
     # Token qua email
     verify_email_ttl_hours: int = 24
@@ -49,6 +58,10 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_starttls: bool = False
     email_from: str = "Gia phả <noreply@example.com>"
+
+    # Thông báo đẩy (để trống = tắt). Tạo bằng: python -m app.cli new-push-key
+    # Đổi khoá này thì mọi thiết bị phải bật lại thông báo.
+    vapid_private_key: str = ""
 
     # Cloudflare Turnstile (để trống = tắt)
     turnstile_secret_key: str = ""

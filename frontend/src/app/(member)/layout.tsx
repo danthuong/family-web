@@ -1,8 +1,9 @@
+import { PushSync } from "@/components/notifications/PushSync";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { serverApi } from "@/lib/api/server";
 import { clanDisplayName } from "@/lib/clan";
-import { requireMember } from "@/lib/session";
+import { getClan, requireMember } from "@/lib/session";
 import { siteImage } from "@/lib/siteImages";
 
 export default async function MemberLayout({ children }: { children: React.ReactNode }) {
@@ -13,13 +14,14 @@ export default async function MemberLayout({ children }: { children: React.React
     api.GET("/api/notifications", { params: { query: { limit: 1 } } }),
     isAdmin ? api.GET("/api/admin/users/counts") : Promise.resolve(null),
     isAdmin ? api.GET("/api/admin/requests/counts") : Promise.resolve(null),
-    api.GET("/api/clan"),
+    getClan(),
   ]);
   const pendingReqs = reqs?.data?.pending ?? 0;
   const clanName = clanDisplayName(clan.data?.name);
 
   return (
     <>
+      <PushSync />
       <div className="contents print:hidden">
       <SiteHeader
         clanName={clanName}

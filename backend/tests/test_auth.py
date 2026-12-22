@@ -1,6 +1,11 @@
+import asyncio
+import time
+
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import func, select
 
+from app.core import security
 from app.db.session import SessionLocal
 from app.models import AuditLog, User
 from app.models.enums import UserStatus
@@ -86,6 +91,42 @@ async def test_wrong_password_locks_account(client: AsyncClient) -> None:
     async with SessionLocal() as db:
         actions = (await db.execute(select(AuditLog.action))).scalars().all()
     assert actions.count("auth.login_failed") == 5 and "auth.account_locked" in actions
+
+
+async def test_parallel_guesses_cannot_beat_lockout(client: AsyncClient) -> None:
+    """Mật khẩu được kiểm tra ngoài khoá dòng; đoán song song vẫn phải đếm đúng số lần sai."""
+    await make_user(client, "song@example.com")
+    body = {"email": "song@example.com", "password": "sai-mat-khau-roi"}
+    results = await asyncio.gather(*(client.post("/api/auth/login", json=body) for _ in range(12)))
+    assert {r.status_code for r in results} == {401}
+    async with SessionLocal() as db:
+        user = (await db.execute(select(User).where(User.email == body["email"]))).scalar_one()
+        failed = await db.scalar(
+            select(func.count())
+            .select_from(AuditLog)
+            .where(AuditLog.action == "auth.login_failed", AuditLog.entity_id == str(user.id))
+        )
+    # Đúng 5 lượt được tính rồi khoá; các lượt còn lại bị từ chối vì đã khoá.
+    assert failed == 5 and user.lock_count == 1 and user.locked_until is not None
+    assert await login(client, "song@example.com") == 401
+
+
+async def test_password_check_does_not_block_other_requests(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await make_user(client, "cham@example.com")
+
+    def slow(password: str, password_hash: str | None) -> tuple[bool, str | None]:
+        time.sleep(0.5)
+        return True, None
+
+    monkeypatch.setattr(security, "verify_password", slow)
+    attempt = asyncio.create_task(login(client, "cham@example.com"))
+    await asyncio.sleep(0.1)
+    start = time.perf_counter()
+    assert (await client.get("/api/health")).status_code == 200
+    assert time.perf_counter() - start < 0.3 and not attempt.done()
+    assert await attempt == 200
 
 
 async def test_forgot_and_reset_password_revokes_sessions(client: AsyncClient) -> None:

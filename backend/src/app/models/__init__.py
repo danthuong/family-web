@@ -9,7 +9,10 @@ from app.models.content import (
     MediaPerson,
     Notification,
     Post,
+    PostComment,
     PostMedia,
+    PostReaction,
+    PushSubscription,
 )
 from app.models.person import (
     Branch,
@@ -38,7 +41,10 @@ __all__ = [
     "PersonDescription",
     "PersonEducation",
     "Post",
+    "PostComment",
     "PostMedia",
+    "PostReaction",
+    "PushSubscription",
     "RateLimitBucket",
     "Union",
     "User",

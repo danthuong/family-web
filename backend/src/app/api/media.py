@@ -1,27 +1,27 @@
 """Ảnh & tài liệu.
 
 Tải lên: xin URL (POST /media/uploads) → trình duyệt PUT thẳng vào kho → POST /media/{id}/finalize
-(backend tải về, kiểm tra, mã hoá lại). Sau đó file được gắn vào một đề xuất (media_upload,
-post_create, ...) hoặc admin gắn trực tiếp. Xem file: /media/{id}/thumb|file → chuyển hướng 302
+(giao cho worker kiểm tra, mã hoá lại) → hỏi GET /media/{id}/upload tới khi xong.
+Sau đó file được gắn vào một đề xuất (media_upload, post_create, ...) hoặc admin gắn trực tiếp.
+Xem file: /media/{id}/thumb|file → chuyển hướng 302
 tới URL ký ngắn hạn, chỉ sau khi kiểm tra quyền.
 """
 
-import asyncio
 import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.api.deps import DB, Admin, Member, client_ip
-from app.core.config import get_settings
 from app.models import Media, MediaPerson, Person
 from app.models.enums import MediaStatus
-from app.schemas.media import MediaEditIn, MediaOut, MediaPage, UploadIn, UploadOut
+from app.schemas.media import MediaEditIn, MediaOut, MediaPage, UploadIn, UploadOut, UploadStatusOut
 from app.services import idempotency, rate_limit, storage
 from app.services import media as svc
 from app.services.audit import audit
+from app.services.media_jobs import enqueue_processing
 
 router = APIRouter(prefix="/media", tags=["media"])
 admin_router = APIRouter(prefix="/media", tags=["admin"])
@@ -58,11 +58,11 @@ async def _create_upload(body: UploadIn, auth: Member, db: DB) -> UploadOut:
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Chỉ nhận ảnh JPG, PNG, WebP, GIF hoặc tài liệu PDF.",
         )
-    if body.size > get_settings().media_max_upload_bytes:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, detail="File quá lớn (tối đa 15MB).")
+    if body.size > svc.max_upload_bytes():
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, detail=svc.TOO_LARGE)
     await rate_limit.enforce(db, f"upload:user:{auth.user.id}", limit=200, window_seconds=HOUR)
     media_id = uuid.uuid4()
-    key = f"q/{media_id}"
+    key = svc.raw_key(media_id)
     db.add(
         Media(
             id=media_id,
@@ -82,47 +82,61 @@ async def _create_upload(body: UploadIn, auth: Member, db: DB) -> UploadOut:
     )
 
 
-@router.post("/{media_id}/finalize")
-async def finalize_upload(media_id: uuid.UUID, auth: Member, db: DB) -> MediaOut:
-    media = await db.get(Media, media_id, with_for_update=True)
+async def _own_upload(db: DB, media_id: uuid.UUID, auth: Member) -> Media:
+    media = await db.get(Media, media_id, populate_existing=True)
     if media is None or media.uploaded_by != auth.user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=svc.NOT_FOUND)
-    if media.status == MediaStatus.PENDING:
-        return (await svc.to_out(db, [media]))[0]  # gọi lại sau khi đã xong: trả kết quả cũ
+    return media
+
+
+async def _upload_status(db: DB, media: Media) -> UploadStatusOut:
+    if media.status in (MediaStatus.PENDING, MediaStatus.APPROVED):
+        return UploadStatusOut(id=media.id, state="ready", media=(await svc.to_out(db, [media]))[0])
+    if media.status == MediaStatus.PROCESSING:
+        return UploadStatusOut(id=media.id, state="processing")
+    if media.status == MediaStatus.REJECTED and media.process_error:
+        return UploadStatusOut(id=media.id, state="failed", error=media.process_error)
+    if media.status == MediaStatus.QUARANTINE:
+        return UploadStatusOut(id=media.id, state="waiting")
+    raise HTTPException(status.HTTP_404_NOT_FOUND, detail=svc.NOT_FOUND)
+
+
+@router.post("/{media_id}/finalize")
+async def finalize_upload(media_id: uuid.UUID, auth: Member, db: DB) -> UploadStatusOut:
+    """Trình duyệt báo đã gửi xong file → giao cho worker. Gọi lại nhiều lần cũng chỉ một job."""
+    media = await _own_upload(db, media_id, auth)
     if media.status != MediaStatus.QUARANTINE:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=svc.NOT_FOUND)
+        return await _upload_status(db, media)
     if not storage.enabled():
         raise _unavailable()
+    await db.commit()  # trả kết nối database trong lúc hỏi kho file
 
-    raw_key = media.r2_key
-    size = await storage.head_size(raw_key)
+    size = await storage.head_size(svc.raw_key(media_id))
     if size is None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Chưa nhận được file. Hãy thử lại.")
-    try:
-        if size > get_settings().media_max_upload_bytes:
-            raise svc.InvalidFile("File quá lớn (tối đa 15MB).")
-        data = await storage.get_bytes(raw_key, get_settings().media_max_upload_bytes)
-        result = await asyncio.to_thread(svc.process, media.id, media.mime, data)
-    except (svc.InvalidFile, ValueError) as exc:
-        media.status = MediaStatus.REJECTED
-        await db.commit()
-        await storage.delete(raw_key)
-        msg = str(exc) if isinstance(exc, svc.InvalidFile) else "File không hợp lệ."
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=msg) from exc
-
-    await storage.put_bytes(result.full_key, result.full_bytes, result.full_type)
-    if result.thumb_key and result.thumb_bytes:
-        await storage.put_bytes(result.thumb_key, result.thumb_bytes, "image/webp")
-    media.r2_key = result.full_key
-    media.thumb_key = result.thumb_key
-    media.mime = result.full_type
-    media.size = len(result.full_bytes)
-    media.width, media.height = result.width, result.height
-    media.content_hash = svc.content_hash(data)
-    media.status = MediaStatus.PENDING
+    too_large = size > svc.max_upload_bytes()
+    # Chỉ request đổi được trạng thái mới tạo job, kể cả khi hai request tới cùng lúc.
+    claimed = await db.scalar(
+        update(Media)
+        .where(Media.id == media_id, Media.status == MediaStatus.QUARANTINE)
+        .values(
+            status=MediaStatus.REJECTED if too_large else MediaStatus.PROCESSING,
+            process_error=svc.TOO_LARGE if too_large else None,
+        )
+        .returning(Media.id)
+    )
+    if claimed and not too_large:
+        enqueue_processing(db, media_id)
     await db.commit()
-    await storage.delete(raw_key)
-    return (await svc.to_out(db, [media]))[0]
+    if claimed and too_large:
+        await storage.delete(svc.raw_key(media_id))
+    return await _upload_status(db, await _own_upload(db, media_id, auth))
+
+
+@router.get("/{media_id}/upload")
+async def upload_status(media_id: uuid.UUID, auth: Member, db: DB) -> UploadStatusOut:
+    """Trình duyệt hỏi định kỳ trong lúc chờ worker xử lý."""
+    return await _upload_status(db, await _own_upload(db, media_id, auth))
 
 
 @router.get("")

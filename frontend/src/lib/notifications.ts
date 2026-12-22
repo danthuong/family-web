@@ -57,6 +57,13 @@ export function describeNotification(n: Notification, isAdmin: boolean): { text:
         text: `${actor} đăng bản tin${s(d.category_label) ? ` (${s(d.category_label).toLowerCase()})` : ""}: ${s(d.title)}`,
         href: n.ref_id ? `/news/${n.ref_id}` : "/news",
       };
+    case "post.commented": {
+      const others = typeof d.others === "number" && d.others > 0 ? ` và ${d.others} người khác` : "";
+      return {
+        text: `${actor}${others} bình luận ${d.own_post ? "bản tin của bạn" : "bản tin bạn đang theo dõi"}: ${s(d.title)}`,
+        href: n.ref_id ? `/news/${n.ref_id}#binh-luan` : "/news",
+      };
+    }
     case "clan.updated":
       return { text: `${actor} đã cập nhật thông tin dòng họ.`, href: "/" };
     case "security.read_rate_exceeded":

@@ -1,11 +1,14 @@
 @import "tailwindcss";
 
-/* `dark:` = người dùng chọn Tối, hoặc để Tự động mà hệ điều hành đang tối. */
+/* `dark:` = người dùng chọn Tối, hoặc để Tự động mà hệ điều hành đang tối.
+   Chỉ trên màn hình: in ra giấy luôn dùng bản sáng (giấy trắng mực đen). */
 @custom-variant dark {
-  &:where([data-theme="dark"], [data-theme="dark"] *) {
-    @slot;
+  @media screen {
+    &:where([data-theme="dark"], [data-theme="dark"] *) {
+      @slot;
+    }
   }
-  @media (prefers-color-scheme: dark) {
+  @media screen and (prefers-color-scheme: dark) {
     &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
       @slot;
     }
@@ -66,28 +69,30 @@
 }
 
 /* Tối: giống trang mẫu — nền đen, chữ trắng ngà, nút trắng. */
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --paper: #0a0a0b;
-  --muted: #161618;
-  --surface: #1c1c1e;
-  --line: #2e2e32;
-  --ink: #f4f4f6;
-  --ink-soft: #a1a1a6;
-  --accent: #f4f4f6;
-  --accent-strong: #ffffff;
-  --on-accent: #111113;
-  --wood: #8e8e93;
-  --bronze: #c9a96e;
-  --danger: #ff6961;
-  --band: #000000;
-  --on-band: #f4f4f6;
-  --on-band-soft: #a1a1a6;
-  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #0a0a0b;
+    --muted: #161618;
+    --surface: #1c1c1e;
+    --line: #2e2e32;
+    --ink: #f4f4f6;
+    --ink-soft: #a1a1a6;
+    --accent: #f4f4f6;
+    --accent-strong: #ffffff;
+    --on-accent: #111113;
+    --wood: #8e8e93;
+    --bronze: #c9a96e;
+    --danger: #ff6961;
+    --band: #000000;
+    --on-band: #f4f4f6;
+    --on-band-soft: #a1a1a6;
+    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+  }
 }
 
 /* Tự động: theo hệ điều hành (khi người dùng chưa chọn Sáng/Tối). */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
     --paper: #0a0a0b;
@@ -343,6 +348,7 @@ body {
   }
 }
 .bd-legend {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
   transition: opacity 200ms var(--ease-out);
 }
 /* Khung tròn đặc sản: nền đặc để hình đọc rõ trên nét bản đồ. */
@@ -387,8 +393,14 @@ body {
 .giapha-tree .react-flow {
   --xy-background-color: transparent;
   --xy-edge-stroke: var(--wood);
-  --xy-minimap-background-color: var(--surface);
-  --xy-minimap-mask-background-color: color-mix(in srgb, var(--muted) 70%, transparent);
+}
+/* Quầng quanh thẻ (CardHalos): cùng màu nền khung, mép mờ dần để không thành mảng. */
+.tree-halo {
+  --halo: color-mix(in srgb, color-mix(in srgb, var(--surface) 50%, var(--muted)) 86%, transparent);
+  border-radius: 20px;
+  background: var(--halo);
+  box-shadow: 0 0 28px 20px var(--halo);
+  transition: transform 460ms var(--ease-out);
 }
 .giapha-tree .react-flow__minimap {
   overflow: hidden;
@@ -475,4 +487,86 @@ body {
   line-height: 1;
   transform: rotate(-6deg);
   box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* ---------- Cuốn gia phả để in (/tree/print) ---------- */
+/* Luôn là giấy trắng mực đen, kể cả khi web đang ở giao diện tối. */
+.phaky-book {
+  --ink: #1c1c1e;
+  --ink-soft: #55555b;
+  --accent: #b3261e;
+  max-width: 210mm;
+  margin: 0 auto;
+  color: #1c1c1e;
+  font-family: var(--font-phaky), Georgia, serif;
+  font-size: 11.5pt;
+  line-height: 1.5;
+}
+.phaky-book > section {
+  position: relative;
+  margin-bottom: 24px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(28 28 30 / 0.08), 0 12px 32px -12px rgb(28 28 30 / 0.28);
+}
+.phaky-book svg { display: block; width: 100%; height: auto; font-family: inherit; }
+.phaky-temple { position: absolute; bottom: 18%; left: 22%; width: 56% !important; color: #8b5e34; }
+.phaky-temple .temple-line { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
+.phaky-temple .temple-fill { animation: none; opacity: 0.08; }
+.phaky-temple .temple-sky { display: none; }
+.phaky-page { padding: clamp(20px, 8%, 18mm); }
+.phaky-page h2 { margin-bottom: 7mm; text-align: center; font-size: 23pt; line-height: 1.2; font-weight: 700; color: #b3261e; }
+.phaky-page h2::after { content: ""; display: block; width: 22mm; margin: 3.5mm auto 0; border-top: 0.4mm solid #c8963e; }
+.phaky-page h3 { margin: 8mm 0 3mm; font-size: 14pt; font-weight: 700; color: #8b5e34; }
+.phaky-prose p { margin: 0.5em 0; }
+.phaky-prose ul { list-style: disc; padding-left: 1.4em; }
+.phaky-prose ol { list-style: decimal; padding-left: 1.4em; }
+.phaky-prose :is(h1, h2, h3) { margin: 1em 0 0.4em; text-align: left; font-size: 13pt; color: #1c1c1e; }
+.phaky-prose :is(h1, h2, h3)::after { display: none; }
+.phaky-facts { margin-top: 6mm; border-top: 0.25mm solid #d9cbb5; }
+.phaky-facts > div { display: grid; grid-template-columns: 42mm 1fr; gap: 4mm; padding: 2.2mm 0; border-bottom: 0.25mm solid #d9cbb5; }
+.phaky-facts dt { color: #8b5e34; font-weight: 600; }
+.phaky-notes { list-style: disc; padding-left: 5mm; }
+.phaky-notes li { margin: 1.2mm 0; }
+.phaky-page h3.phaky-gen { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 1.6mm; border-bottom: 0.4mm solid #c8963e; }
+.phaky-gen small { font-size: 10pt; font-weight: 400; color: #55555b; }
+.phaky-entry { display: grid; grid-template-columns: 13mm 1fr; gap: 3mm; padding: 2.6mm 0; }
+.phaky-code { padding-top: 0.6mm; font-size: 11pt; font-weight: 700; color: #b3261e; font-variant-numeric: tabular-nums; }
+.phaky-name { font-size: 13pt; font-weight: 700; }
+.phaky-name span { font-size: 11.5pt; font-weight: 400; }
+.phaky-spouse { margin-top: 1mm; }
+.phaky-spouse b, .phaky-children > b { font-weight: 600; color: #8b5e34; }
+.phaky-spouse strong { font-weight: 600; }
+.phaky-children { margin-top: 1mm; }
+.phaky-children > b + p { display: inline; margin-left: 0.3em; }
+.phaky-ref { font-weight: 600; color: #b3261e; font-variant-numeric: tabular-nums; }
+.phaky-more, .phaky-lead { color: #55555b; }
+.phaky-lead { margin-bottom: 5mm; text-align: center; }
+.phaky-index { columns: 2; column-gap: 9mm; font-size: 10.5pt; }
+.phaky-index li { display: flex; justify-content: space-between; gap: 3mm; padding: 0.9mm 0; border-bottom: 0.2mm solid #e7dfd1; break-inside: avoid; }
+.phaky-index small { font-size: 9pt; color: #55555b; }
+.phaky-index b { font-weight: 600; color: #b3261e; font-variant-numeric: tabular-nums; }
+@media screen and (max-width: 640px) {
+  .phaky-index { columns: 1; }
+  .phaky-facts > div { grid-template-columns: 1fr; gap: 0; }
+}
+
+@page { size: A4; margin: 18mm 17mm 20mm; }
+@page phaky-bia { margin: 0; }
+@page phaky-do { size: A4 landscape; margin: 12mm; }
+@page phaky-trang {
+  @bottom-center { content: counter(page); font: 10pt Georgia, serif; color: #55555b; }
+}
+@media print {
+  /* Khối flex làm trình duyệt ngắt trang sai, sinh ra trang trống. */
+  html:has(.phaky) { color-scheme: light !important; background: #fff !important; }
+  body:has(.phaky), body:has(.phaky) main { display: block; min-height: 0; background: #fff !important; }
+  .phaky-book { max-width: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .phaky-book > section { margin: 0; box-shadow: none; break-after: page; }
+  .phaky-book > section:last-child { break-after: auto; }
+  .phaky-page { page: phaky-trang; padding: 0; }
+  .phaky-cover { page: phaky-bia; width: 210mm; height: 296mm; overflow: hidden; }
+  .phaky-chart { page: phaky-do; }
+  .phaky-page h2, .phaky-page h3 { break-after: avoid; }
+  .phaky-entry { break-inside: avoid; }
+  .phaky-page h3.phaky-gen + .phaky-entry { break-before: avoid; }
 }

@@ -21,7 +21,14 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, UUIDPk, utcnow
-from app.models.enums import MediaStatus, PostCategory, RequestKind, RequestStatus, pg_enum
+from app.models.enums import (
+    MediaStatus,
+    PostCategory,
+    ReactionKind,
+    RequestKind,
+    RequestStatus,
+    pg_enum,
+)
 
 
 def _created_at() -> Mapped[datetime]:
@@ -45,6 +52,8 @@ class Media(UUIDPk, Base):
     status: Mapped[MediaStatus] = mapped_column(
         pg_enum(MediaStatus, "media_status"), default=MediaStatus.QUARANTINE
     )
+    # Lý do file bị từ chối khi xử lý, để báo cho người tải lên.
+    process_error: Mapped[str | None] = mapped_column(String(300))
     uploaded_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
@@ -116,6 +125,26 @@ class Notification(UUIDPk, Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+class PushSubscription(UUIDPk, Base):
+    """Một trình duyệt/điện thoại đã bật thông báo đẩy. Xem services/push.py."""
+
+    __tablename__ = "push_subscriptions"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # Phiên đã bật thông báo: đổi mật khẩu/khoá tài khoản thì các máy khác cũng ngừng nhận tin.
+    # Phiên tự hết hạn → NULL, máy vẫn nhận thông báo.
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("sessions.id", ondelete="SET NULL"), index=True
+    )
+    endpoint: Mapped[str] = mapped_column(String(1000), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(100))
+    auth: Mapped[str] = mapped_column(String(40))
+    user_agent: Mapped[str | None] = mapped_column(String(400))
+    created_at: Mapped[datetime] = _created_at()
+
+
 class AuditLog(Base):
     """Chỉ được INSERT. Trigger trong migration chặn UPDATE/DELETE."""
 
@@ -176,6 +205,37 @@ class Post(UUIDPk, Base):
         DateTime(timezone=True), server_default=func.now(), default=utcnow, onupdate=utcnow
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PostComment(UUIDPk, Base):
+    """Bình luận dưới bản tin (chữ thuần, không render HTML/Markdown)."""
+
+    __tablename__ = "post_comments"
+    __table_args__ = (Index("ix_post_comments_post_created", "post_id", "created_at", "id"),)
+
+    post_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PostReaction(Base):
+    """Cảm xúc với bản tin: mỗi người một cảm xúc cho mỗi bài."""
+
+    __tablename__ = "post_reactions"
+
+    post_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    kind: Mapped[ReactionKind] = mapped_column(pg_enum(ReactionKind, "reaction_kind"))
+    created_at: Mapped[datetime] = _created_at()
 
 
 class IdempotencyKey(Base):

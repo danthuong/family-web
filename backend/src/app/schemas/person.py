@@ -368,6 +368,27 @@ class TreeNode(PersonSummary):
     child_count: int
 
 
+class BookPerson(TreeNode):
+    """Một người trong cuốn gia phả in ra. Người còn sống: chỉ có phần tóm tắt."""
+
+    taboo_name: str | None = None
+    alt_names: list[str] = []
+    birth_lunar: bool = False
+    birth_approx: bool = False
+    death_m: int | None = None
+    death_d: int | None = None
+    death_lunar: bool = False
+    death_approx: bool = False
+    memorial_lunar: str | None = None  # "10/3" (ngày/tháng âm)
+    birth_place: str | None = None
+    hometown: str | None = None
+    burial_place: str | None = None
+    occupation: str | None = None
+    bio_md: str | None = None
+    education: list[EducationOut] = []
+    descriptions: list[DescriptionOut] = []
+
+
 class TreeEdge(BaseModel):
     parent_id: uuid.UUID
     child_id: uuid.UUID
@@ -385,5 +406,12 @@ class TreeUnion(BaseModel):
 class TreeOut(BaseModel):
     root_id: uuid.UUID | None
     persons: list[TreeNode]
+    parent_child: list[TreeEdge]
+    unions: list[TreeUnion]
+
+
+class BookOut(BaseModel):
+    root_id: uuid.UUID | None
+    persons: list[BookPerson]
     parent_child: list[TreeEdge]
     unions: list[TreeUnion]

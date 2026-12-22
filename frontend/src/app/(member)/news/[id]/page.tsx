@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 
+import { Comments } from "@/components/news/Comments";
 import { DeletePostButton } from "@/components/news/DeletePostButton";
+import { Reactions } from "@/components/news/Reactions";
 import { IconCalendar, IconPin } from "@/components/site/Icons";
 import { MediaGallery } from "@/components/media/MediaGallery";
 import { ImageSlot } from "@/components/site/ImageSlot";
@@ -30,6 +32,8 @@ export default async function PostPage({ params }: PageProps<"/news/[id]">) {
   const [post, me] = await Promise.all([load(id), getMe()]);
   if (!post) notFound();
   const isAdmin = me?.role === "admin";
+  const api = await serverApi();
+  const { data: comments } = await api.GET("/api/posts/{post_id}/comments", { params: { path: { post_id: post.id } } });
 
   return (
     <article className="mx-auto flex max-w-3xl flex-col pt-6">
@@ -102,6 +106,11 @@ export default async function PostPage({ params }: PageProps<"/news/[id]">) {
           </span>
         )}
       </footer>
+
+      <div className="mt-10 flex flex-col gap-12">
+        <Reactions postId={post.id} initial={post.reactions} />
+        <Comments postId={post.id} initial={comments ?? { items: [], has_older: false }} total={post.comment_count} />
+      </div>
     </article>
   );
 }

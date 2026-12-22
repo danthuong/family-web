@@ -29,7 +29,7 @@ export default async function EditPersonPage({ params, searchParams }: PageProps
   }
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <h1 className="tracking-tight text-3xl font-bold text-ink">
+      <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink">
         {person.is_placeholder
           ? "Bổ sung thông tin người chưa rõ tên"
           : `${me.role === "admin" ? "Sửa thông tin" : "Đề xuất sửa"} — ${person.full_name}`}

@@ -35,7 +35,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-3">
-        <h1 className="tracking-tight text-3xl font-bold text-ink">Quản trị</h1>
+        <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-ink">Quản trị</h1>
         <nav className="flex flex-wrap gap-1">
           {tabs.map((t) => (
             <Link key={t.href} href={t.href} className="rounded-lg px-3 py-2 font-medium hover:bg-paper-dark">
